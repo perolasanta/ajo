@@ -13,7 +13,7 @@ import type { DisbursementRecord } from "../api/schema";
 import type { ReadyDisbursementLoan } from "../api/schema";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
@@ -31,15 +31,9 @@ function useDebouncedValue(value: string, delay = 300) {
   }, [delay, value]);
   return debounced;
 }
-function ListError({ error, retry }: { error: unknown; retry: () => void }) {
-  const message = error instanceof ApiError ? error.message : "Please try again.";
-  return (
-    <EmptyState
-      title="Disbursements could not be loaded"
-      detail={`${message}${error instanceof ApiError && error.requestId ? ` Request ID: ${error.requestId}` : ""}`}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
+function errorDetail(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Please try again.";
+  return error.requestId ? `${error.message} Request ID: ${error.requestId}` : error.message;
 }
 const columns: ResponsiveColumn<DisbursementRecord>[] = [
   {
@@ -249,7 +243,11 @@ export default function DisbursementsPage() {
       </div>
       {listState === "loading" && <ListSkeleton />}
       {listState === "error" && (
-        <ListError error={disbursements.error} retry={() => void disbursements.refetch()} />
+        <ErrorState
+          title="Disbursements could not be loaded"
+          detail={errorDetail(disbursements.error)}
+          retry={() => void disbursements.refetch()}
+        />
       )}
       {listState === "empty" && (
         <EmptyState

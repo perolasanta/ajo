@@ -14,7 +14,7 @@ import type { PayrollRunSummary } from "../api/schema";
 import { canCreatePayrollRun, payrollListState } from "../payrollPolicy.mjs";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, ListSkeleton as SharedListSkeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, ListSkeleton as SharedListSkeleton } from "../ui/Feedback";
 import { Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type ResponsiveColumn } from "../ui/Table";
@@ -22,15 +22,9 @@ import { ResponsiveTable, type ResponsiveColumn } from "../ui/Table";
 const pageSize = 10;
 type Session = { roles: string[] };
 
-function ListError({ error, retry }: { error: unknown; retry: () => void }) {
-  const message = error instanceof ApiError ? error.message : "Please try again.";
-  return (
-    <EmptyState
-      title="Payroll runs could not be loaded"
-      detail={`${message}${error instanceof ApiError && error.requestId ? ` Request ID: ${error.requestId}` : ""}`}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
+function errorDetail(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Please try again.";
+  return error.requestId ? `${error.message} Request ID: ${error.requestId}` : error.message;
 }
 
 const columns: ResponsiveColumn<PayrollRunSummary>[] = [
@@ -389,7 +383,13 @@ export default function PayrollPage() {
         </form>
       )}
       {state === "loading" && <ListSkeleton />}
-      {state === "error" && <ListError error={runs.error} retry={() => void runs.refetch()} />}
+      {state === "error" && (
+        <ErrorState
+          title="Payroll runs could not be loaded"
+          detail={errorDetail(runs.error)}
+          retry={() => void runs.refetch()}
+        />
+      )}
       {state === "empty" && (
         <EmptyState
           title="No payroll runs yet"
