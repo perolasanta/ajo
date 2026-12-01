@@ -4,19 +4,19 @@ import type { ButtonHTMLAttributes, PropsWithChildren } from "react";
 import { cn } from "../lib";
 
 const buttonStyles = cva(
-  "inline-flex h-10 items-center justify-center gap-2 rounded-control px-3.5 font-semibold transition duration-150 ease-out disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-muted max-sm:min-h-11",
+  "inline-flex h-10 items-center justify-center gap-2 rounded-control px-4 font-semibold transition duration-150 ease-out disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-muted max-sm:min-h-11",
   {
     variants: {
       variant: {
         primary: "bg-primary text-white hover:bg-primary-hover",
         secondary: "border border-border bg-surface text-ink hover:bg-bg",
         ghost: "text-ink hover:bg-bg",
-        danger: "bg-danger text-white hover:bg-[#8f1d15]",
+        danger: "bg-danger text-white hover:bg-danger/90",
       },
       size: {
-        sm: "h-8 px-2.5 text-xs max-sm:min-h-11",
-        md: "px-3.5 text-sm",
-        lg: "px-5 text-body",
+        sm: "h-8 px-3 text-xs max-sm:min-h-11",
+        md: "px-4 text-sm",
+        lg: "px-6 text-body",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },
