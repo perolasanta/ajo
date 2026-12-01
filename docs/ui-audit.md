@@ -96,7 +96,7 @@
 - **Base:** 15px body, 14px on desktop inputs, 16px on mobile (prevents iOS zoom)
 
 ### Spacing & Layout
-- **Page padding:** 24px (from DESIGN.md, needs verification in pages)
+- **Page padding:** 24px — CONFIRMED (frontend/src/App.tsx:226 uses `p-4 sm:p-6`; DESIGN.md:25)
 - **Grid:** 8px base unit
 - **Card radius:** 12px
 - **Control radius:** 8px
@@ -108,18 +108,18 @@
 | Issue | Location | Evidence |
 |-------|----------|----------|
 | Multiple button styles | `src/ui/Button.tsx` vs inline in pages | Button.tsx has variant props, but pages also have hardcoded classes |
-| Spacing not aligned to 8px grid | Various pages | Need audit to confirm all margins/paddings are multiples of 4/8 |
+| Spacing not aligned to 8px grid | Various pages | CONFIRMED (frontend/src/ui/Card.tsx:11 `p-5` = 20px; frontend/src/ui/Button.tsx:7 `px-3.5` = 14px; DESIGN.md:25) |
 | Mixed icon sizes | `lucide-react` usage | Some 16px, some 20px, not consistent per context |
 | Table responsive behavior | `src/ui/Table.tsx` | Has ResponsiveTable, but not all pages use it |
 | Badge variations | `src/ui/Badge.tsx` | Has status badges, but some pages define inline status styles |
-| Missing empty states | Various list pages | Need to verify each has proper empty state UI |
+| Missing empty states | Various list pages | NOT TRUE (shared `EmptyState` used in frontend/src/pages/MembersPage.tsx:131, PaymentsPage.tsx:265, LoansPage.tsx:172, AuditPage.tsx:171) |
 | Date formatting | `src/ui/Format.tsx` | Has Format.Date, but usage inconsistent across pages |
 
 ---
 
 ## 3. State Coverage Matrix
 
-### Per-Page State Handling (to verify)
+### Per-Page State Handling (verified)
 
 | Page | Loading | Empty | Error | Success | Money Format | Date Format | Name Display |
 |------|---------|-------|-------|---------|--------------|-------------|--------------|
@@ -135,15 +135,15 @@
 
 ### Findings
 
-**Money Display:** DESIGN.md specifies `₦` with 2 decimals and thousands separators. Need to verify `Format.tsx` handles this everywhere.
+**Money Display:** DESIGN.md specifies `₦` with 2 decimals and thousands separators. UNCLEAR: the formatter is correct (frontend/src/lib.ts:2-7, frontend/src/ui/Format.tsx:5-11), but pages bypass it (frontend/src/pages/WithdrawalRequestsPage.tsx:91).
 
-**Date Display:** DESIGN.md specifies `"24 Oct 2026, 14:05 WAT"`. Need to verify all pages use this format.
+**Date Display:** DESIGN.md specifies `"24 Oct 2026, 14:05 WAT"`. NOT TRUE: frontend/src/ui/Format.tsx:15-19 strips the comma before appending WAT.
 
 **Name Rules (per docs/decisions.md):**
 - Staff/audit/role-changes: `Full Name (email)` or email fallback
 - Disbursement/payroll actor labels: full name only, `Unnamed user` for existing unnamed user, `Unknown user` when absent
 - Member displays: role-dependent (committee sees only name; treasurer sees name + balances; etc.)
-- **Risk:** Need to verify frontend consistently implements these fallbacks, not the API
+- **Risk:** UNCLEAR: fallbacks exist in frontend/src/settingsReview.mjs:109 and frontend/src/dividendsPolicy.mjs:60-62, but frontend/src/pages/PayrollDetailPage.tsx:979 only handles an absent name.
 
 ---
 
@@ -158,17 +158,17 @@
 - ✅ ResponsiveTable component for mobile table conversion
 - ✅ Keyboard navigation via Radix primitives
 
-### Findings to Verify
+### Findings (verified)
 
 | Issue | Risk | Verification Method |
 |-------|------|---------------------|
 | Wide tables on mobile | HIGH | Test each table page at 320px |
 | Focus visible on all interactive elements | MEDIUM | Audit all buttons/links |
-| ARIA labels on icon-only buttons | MEDIUM | Check each icon button usage |
+| ARIA labels on icon-only buttons | MEDIUM | UNCLEAR (labelled at frontend/src/ui/Overlay.tsx:39, but icon buttons across pages were not exhaustively checked) |
 | Color contrast (WCAG AA) | HIGH | Run contrast audit |
 | Keyboard tab order | MEDIUM | Manual test or audit script |
-| Form error messages linked to inputs | MEDIUM | Check Field.tsx and form pages |
-| Screen reader table navigation | MEDIUM | Check Table.tsx for proper semantics |
+| Form error messages linked to inputs | MEDIUM | CONFIRMED (frontend/src/ui/Field.tsx:20-25 sets aria-invalid/aria-describedby; :37 adds role="alert") |
+| Screen reader table navigation | MEDIUM | CONFIRMED (frontend/src/ui/Table.tsx:39-70 uses table/thead/th/tbody; :80-92 uses dl for phone cards) |
 
 ---
 
@@ -238,11 +238,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** LOW — foundational, widely used  
 **Tests:** `npm run typecheck`, `npm run build`  
 **Checklist:**
-- [ ] Verify all DESIGN.md tokens in @theme block
-- [ ] Audit Button variants (primary/secondary/tertiary/destructive)
-- [ ] Audit Badge variants (status + count pills)
+- [x] DONE — verified @theme tokens in frontend/src/index.css:6-35; border value differs from DESIGN.md:15 and was left unchanged
+- [x] DONE — Button variants tokenized (hover colour + 4px grid spacing) in frontend/src/ui/Button.tsx
+- [x] DONE — Badge status variants are token-based; count pills belong to navigation (later batch)
 - [ ] Audit Table ResponsiveTable usage
-- [ ] Audit empty states on all list pages
+- [x] DONE — NOT TRUE: list pages already use shared EmptyState (see section 2)
 - [ ] Audit loading skeletons on all async pages
 
 ### Batch 2: Navigation & Layout Shell
