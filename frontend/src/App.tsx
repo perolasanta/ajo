@@ -150,7 +150,7 @@ function Shell({
               {badgeText !== null && (
                 <span
                   aria-label={`${actionCount} action ${actionCount === 1 ? "item" : "items"}`}
-                  className="ml-3 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EBC26E] px-1.5 text-[11px] font-semibold leading-none text-[#15332E]"
+                  className="ml-3 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-semibold leading-none text-primary"
                 >
                   {badgeText}
                 </span>
@@ -195,7 +195,7 @@ function Shell({
                 {totalActionCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EBC26E] px-1 text-[10px] font-semibold leading-none text-[#15332E] ring-2 ring-[#F2F2EC]"
+                    className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-semibold leading-none text-primary ring-2 ring-bg"
                   >
                     {formatMenuBadge(totalActionCount)}
                   </span>
