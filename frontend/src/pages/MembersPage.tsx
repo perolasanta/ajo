@@ -6,7 +6,7 @@ import type { MemberListItem } from "../api/schema";
 import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
@@ -25,17 +25,9 @@ function useDebouncedValue(value: string, delay = 300): string {
   return debounced;
 }
 
-function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
-  const requestId = error instanceof ApiError ? error.requestId : undefined;
-  const message = error instanceof ApiError ? error.message : "Members could not be loaded.";
-
-  return (
-    <EmptyState
-      title="Members could not be loaded"
-      detail={requestId ? `${message} Request ID: ${requestId}` : message}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
+function errorDetail(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Please try again.";
+  return error.requestId ? `${error.message} Request ID: ${error.requestId}` : error.message;
 }
 
 export default function MembersPage({ fakeMembers }: { fakeMembers?: MemberListItem[] }) {
@@ -126,7 +118,13 @@ export default function MembersPage({ fakeMembers }: { fakeMembers?: MemberListI
       </div>
 
       {members.isPending && <MemberSkeleton dense={dense} />}
-      {members.isError && <ErrorState error={members.error} retry={() => void members.refetch()} />}
+      {members.isError && (
+        <ErrorState
+          title="Members could not be loaded"
+          detail={errorDetail(members.error)}
+          retry={() => void members.refetch()}
+        />
+      )}
       {members.data && filtered.length === 0 && (
         <EmptyState
           title="No members found"
