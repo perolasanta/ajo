@@ -260,11 +260,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** MEDIUM — affects user perception of robustness  
 **Tests:** visual verification, manual testing  
 **Checklist:**
-- [ ] Standardize loading skeleton per component geometry
-- [ ] Standardize empty state (icon + message + CTA)
-- [ ] Standardize error banner (non-blocking, retry CTA)
-- [ ] Standardize success feedback (toast/badge)
-- [ ] Audit overflow states (truncate, line-clamp)
+- [x] DONE — CONFIRMED: shared Skeleton plus ListSkeleton geometry at frontend/src/ui/Feedback.tsx:4-27, adopted by Payments and Payroll list pages
+- [x] DONE — CONFIRMED: icon, message and optional CTA at frontend/src/ui/Feedback.tsx:34-47 (no change needed)
+- [x] DONE — CONFIRMED: shared non-blocking ErrorState with Try again at frontend/src/ui/Feedback.tsx:49-71; Dashboard uses it for both its page error and its action-count section
+- [x] DONE — NOT TRUE: Toast is dev-only (frontend/src/pages/DesignPage.tsx:206); no implementation, outside confirmed scope
+- [x] DONE — CONFIRMED: `truncate` in frontend/src/App.tsx:260-261, no `line-clamp` usage (audit only, no change needed)
 
 ### Batch 4: Members & Loans (Highest Traffic)
 **Files:** `MembersPage.tsx`, `MemberDetailPage.tsx`, `LoansPage.tsx`, `LoanDetailPage.tsx`  

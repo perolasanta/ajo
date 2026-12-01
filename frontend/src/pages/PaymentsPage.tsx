@@ -10,7 +10,7 @@ import { PaymentDecisionActions } from "./PaymentDecisionActions";
 import { noEligibleConfirmerWarning, pendingNoConfirmerSummary } from "../paymentNoConfirmer.mjs";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ListSkeleton } from "../ui/Feedback";
 import { DateReceived, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type ResponsiveColumn } from "../ui/Table";
@@ -50,13 +50,7 @@ function PaymentsError({ error, retry }: { error: unknown; retry: () => void }) 
 }
 
 function PaymentsSkeleton() {
-  return (
-    <div className="space-y-3" aria-label="Loading payments">
-      {[0, 1, 2].map((index) => (
-        <Skeleton key={index} className="h-[88px] w-full" />
-      ))}
-    </div>
-  );
+  return <ListSkeleton rows={3} className="h-[88px] w-full" label="Loading payments" />;
 }
 
 const columns: ResponsiveColumn<PaymentListItem>[] = [

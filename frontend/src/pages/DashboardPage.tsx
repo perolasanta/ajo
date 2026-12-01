@@ -3,25 +3,17 @@ import { Link, Navigate } from "react-router-dom";
 import { ApiError, getDashboardSummary, getNotificationSummary, request } from "../api/client";
 import { dashboardCards } from "../dashboardPolicy.mjs";
 import { Badge } from "../ui/Badge";
-import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { PageHeader } from "../ui/PageHeader";
 
 type Session = { roles: string[] };
 
 type DashboardCard = ReturnType<typeof dashboardCards>[number];
 
-function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
-  const message = error instanceof ApiError ? error.message : "Dashboard data could not be loaded.";
-  const requestId = error instanceof ApiError ? error.requestId : undefined;
-  return (
-    <EmptyState
-      title="Dashboard data could not be loaded"
-      detail={`${message}${requestId ? ` Request ID: ${requestId}` : ""}`}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
+function errorDetail(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Please try again.";
+  return error.requestId ? `${error.message} Request ID: ${error.requestId}` : error.message;
 }
 
 function DashboardSkeleton() {
@@ -88,7 +80,13 @@ export default function DashboardPage() {
     );
   }
   if (dashboard.isError)
-    return <ErrorState error={dashboard.error} retry={() => void dashboard.refetch()} />;
+    return (
+      <ErrorState
+        title="Dashboard data could not be loaded"
+        detail={errorDetail(dashboard.error)}
+        retry={() => void dashboard.refetch()}
+      />
+    );
   if (cards.length === 0) {
     return (
       <>
@@ -104,7 +102,16 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader title="Dashboard" breadcrumb="Cooperative overview" />
-      {cards.every((card) => countForCard(card) === 0) && (
+      {actionSummary.isError && (
+        <div className="mb-4">
+          <ErrorState
+            title="Action counts could not be loaded"
+            detail={errorDetail(actionSummary.error)}
+            retry={() => void actionSummary.refetch()}
+          />
+        </div>
+      )}
+      {!actionSummary.isError && cards.every((card) => countForCard(card) === 0) && (
         <div className="mb-4">
           <EmptyState
             title="Everything is up to date"

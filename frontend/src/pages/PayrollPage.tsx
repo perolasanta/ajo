@@ -14,7 +14,7 @@ import type { PayrollRunSummary } from "../api/schema";
 import { canCreatePayrollRun, payrollListState } from "../payrollPolicy.mjs";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ListSkeleton as SharedListSkeleton } from "../ui/Feedback";
 import { Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type ResponsiveColumn } from "../ui/Table";
@@ -88,13 +88,7 @@ const columns: ResponsiveColumn<PayrollRunSummary>[] = [
 ];
 
 function ListSkeleton() {
-  return (
-    <div className="space-y-3" aria-label="Loading payroll runs">
-      {[0, 1, 2].map((index) => (
-        <Skeleton key={index} className="h-[88px] w-full" />
-      ))}
-    </div>
-  );
+  return <SharedListSkeleton rows={3} className="h-[88px] w-full" label="Loading payroll runs" />;
 }
 
 export default function PayrollPage() {
