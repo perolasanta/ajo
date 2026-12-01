@@ -250,10 +250,10 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** MEDIUM — affects all authenticated pages  
 **Tests:** `npm run test:roles`, navigation tests  
 **Checklist:**
-- [ ] Verify sidebar 240px / drawer below 1024px
-- [ ] Verify breadcrumb + title + action header pattern
-- [ ] Audit badge counts per role
-- [ ] Audit mobile drawer behavior (focus trap, body scroll lock)
+- [ ] CONFIRMED — 240px sidebar grid at frontend/src/App.tsx:180-181; Radix Dialog drawer below lg (1024px) at frontend/src/App.tsx:185-220
+- [ ] CONFIRMED — breadcrumb, serif title and action slot at frontend/src/ui/PageHeader.tsx:9-22 (used at frontend/src/pages/MembersPage.tsx:93)
+- [ ] CONFIRMED — role-gated badge counts and deep links at frontend/src/navigation.js:58-59,75-120,123-150
+- [ ] CONFIRMED — modal Radix Dialog supplies focus trap and scroll lock at frontend/src/App.tsx:186-220; labelled trigger/close at :191-213
 
 ### Batch 3: Shared States (Loading, Empty, Error, Success)
 **Files:** `src/ui/Feedback.tsx`, page components  
