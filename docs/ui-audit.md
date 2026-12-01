@@ -250,10 +250,10 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** MEDIUM — affects all authenticated pages  
 **Tests:** `npm run test:roles`, navigation tests  
 **Checklist:**
-- [ ] CONFIRMED — 240px sidebar grid at frontend/src/App.tsx:180-181; Radix Dialog drawer below lg (1024px) at frontend/src/App.tsx:185-220
-- [ ] CONFIRMED — breadcrumb, serif title and action slot at frontend/src/ui/PageHeader.tsx:9-22 (used at frontend/src/pages/MembersPage.tsx:93)
-- [ ] CONFIRMED — role-gated badge counts and deep links at frontend/src/navigation.js:58-59,75-120,123-150
-- [ ] CONFIRMED — modal Radix Dialog supplies focus trap and scroll lock at frontend/src/App.tsx:186-220; labelled trigger/close at :191-213
+- [x] DONE — CONFIRMED: 240px sidebar grid and drawer below lg; shell surfaces now use bg-bg/bg-primary tokens (frontend/src/App.tsx:180,191,212)
+- [x] DONE — CONFIRMED: breadcrumb, serif title and action slot at frontend/src/ui/PageHeader.tsx:9-22 (no change needed)
+- [x] DONE — CONFIRMED: role-gated badge counts at frontend/src/navigation.js:75-120; badge colours now use gold/primary/ring-bg (frontend/src/App.tsx:153,204)
+- [x] DONE — CONFIRMED: modal Radix Dialog drawer, labelled close and skip link with focusable main (frontend/src/App.tsx:181-229)
 
 ### Batch 3: Shared States (Loading, Empty, Error, Success)
 **Files:** `src/ui/Feedback.tsx`, page components  
