@@ -7,11 +7,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import MembersPage from "../src/pages/MembersPage";
 import LoansPage, { NewLoanApplicationPage } from "../src/pages/LoansPage";
+import PaymentsPage from "../src/pages/PaymentsPage";
+import { PaymentCashPanel } from "../src/pages/PaymentCashPanel";
 
 const roles = ["officer", "committee", "treasurer", "admin", "auditor"];
 const session = { user_id: "u1", email: "ada@example.test", full_name: "Ada", roles };
 
-function renderPage(Page, path, config) {
+function renderElement(element, path, config) {
   config.data = { session, ...config.data };
   globalThis.__UI_STATE__ = config;
   globalThis.__UI_STATE_BUTTONS__ = [];
@@ -19,14 +21,14 @@ function renderPage(Page, path, config) {
     React.createElement(
       MemoryRouter,
       { initialEntries: [path] },
-      React.createElement(
-        Routes,
-        null,
-        React.createElement(Route, { path, element: React.createElement(Page) }),
-      ),
+      React.createElement(Routes, null, React.createElement(Route, { path, element })),
     ),
   );
   return { html, buttons: globalThis.__UI_STATE_BUTTONS__ };
+}
+
+function renderPage(Page, path, config) {
+  return renderElement(React.createElement(Page), path, config);
 }
 
 function retryHandler(buttons) {
@@ -35,14 +37,17 @@ function retryHandler(buttons) {
   return retry.onClick;
 }
 
-function stateTests(name, Page, path, key, { loading, empty, error }, data = {}) {
+function stateTests(name, Page, path, key, { loading, empty, error }, data = {}, element) {
+  const render = (config) =>
+    element ? renderElement(element, path, config) : renderPage(Page, path, config);
+
   test(`${name} renders loading text while its fetch is pending`, () => {
-    const { html } = renderPage(Page, path, { data: { ...data }, pendingKeys: [key] });
+    const { html } = render({ data: { ...data }, pendingKeys: [key] });
     assert.match(html, loading);
   });
 
   test(`${name} renders an error and retry button when the fetch fails`, () => {
-    const { html, buttons } = renderPage(Page, path, { data: { ...data }, errorKeys: [key] });
+    const { html, buttons } = render({ data: { ...data }, errorKeys: [key] });
     assert.match(html, error);
     assert.match(html, /Try again/);
     assert.equal(typeof retryHandler(buttons), "function");
@@ -50,13 +55,13 @@ function stateTests(name, Page, path, key, { loading, empty, error }, data = {})
 
   test(`${name} retry calls the same fetch again`, () => {
     const state = { data: { ...data }, errorKeys: [key], refetches: 0 };
-    const { buttons } = renderPage(Page, path, state);
+    const { buttons } = render(state);
     retryHandler(buttons)();
     assert.equal(state.refetches, 1);
   });
 
   test(`${name} renders its empty message for an empty result`, () => {
-    const { html } = renderPage(Page, path, { data: { ...data } });
+    const { html } = render({ data: { ...data } });
     assert.match(html, empty);
   });
 }
@@ -91,4 +96,34 @@ stateTests(
     error: /Members could not be loaded/,
   },
   { members: [], "loan-products": [] },
+);
+
+stateTests(
+  "Payments",
+  PaymentsPage,
+  "/payments",
+  "payments",
+  {
+    loading: /Loading payments/,
+    empty: /Nothing needs your action|No payments recorded/,
+    error: /Payments could not be loaded/,
+  },
+  { "payment-members": [] },
+);
+
+stateTests(
+  "Payments cash panel",
+  null,
+  "/payments",
+  "cash-awaiting-deposit",
+  {
+    loading: /Loading/i,
+    empty: /No cash awaiting deposit/,
+    error: /Cash receipts could not be loaded/,
+  },
+  {
+    "cash-awaiting-deposit": [],
+    "cash-on-hand-summary": { ledger_balance_kobo: 0, unallocated_kobo: 0, officers: [] },
+  },
+  React.createElement(PaymentCashPanel, { roles: ["treasurer"], userId: "u1" }),
 );
