@@ -178,6 +178,12 @@ function Shell({
 
   return (
     <div className="min-h-[100dvh] bg-bg lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <aside className="hidden flex-col bg-sidebar p-5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto">
         {navigationContent}
       </aside>
@@ -223,7 +229,7 @@ function Shell({
             Ajo
           </Link>
         </header>
-        <main className="mx-auto min-w-0 max-w-[1200px] p-4 sm:p-6">
+        <main id="main-content" tabIndex={-1} className="mx-auto min-w-0 max-w-[1200px] p-4 sm:p-6">
           {notice && (
             <p
               role="status"
