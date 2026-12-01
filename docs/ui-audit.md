@@ -260,11 +260,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** MEDIUM — affects user perception of robustness  
 **Tests:** visual verification, manual testing  
 **Checklist:**
-- [ ] Standardize loading skeleton per component geometry
-- [ ] Standardize empty state (icon + message + CTA)
-- [ ] Standardize error banner (non-blocking, retry CTA)
-- [ ] Standardize success feedback (toast/badge)
-- [ ] Audit overflow states (truncate, line-clamp)
+- [ ] CONFIRMED — shared Skeleton with caller geometry at frontend/src/ui/Feedback.tsx:4-9; section shapes at frontend/src/pages/PaymentsPage.tsx:52-59 and frontend/src/pages/PayrollPage.tsx:90-96
+- [ ] CONFIRMED — icon, message and optional CTA at frontend/src/ui/Feedback.tsx:11-26
+- [ ] CONFIRMED — inline non-blocking errors with Try again at frontend/src/pages/MembersPage.tsx:28-38, PaymentsPage.tsx:39-48, StaffPage.tsx:39-47 (no shared component yet)
+- [ ] NOT TRUE — Toast exists at frontend/src/ui/Feedback.tsx:28-46 but is used only on the dev DesignPage (frontend/src/pages/DesignPage.tsx:206), not on real pages
+- [ ] CONFIRMED — `truncate` used in frontend/src/App.tsx:260-261; no `line-clamp` usage found in frontend/src
 
 ### Batch 4: Members & Loans (Highest Traffic)
 **Files:** `MembersPage.tsx`, `MemberDetailPage.tsx`, `LoansPage.tsx`, `LoanDetailPage.tsx`  
