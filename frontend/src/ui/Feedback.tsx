@@ -1,6 +1,7 @@
-import { CheckCircle2, Inbox, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Inbox, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "../lib";
+import { Button } from "./Button";
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
@@ -27,6 +28,33 @@ export function EmptyState({
     </div>
   );
 }
+export function ErrorState({
+  title,
+  detail,
+  retry,
+}: {
+  title: string;
+  detail: string;
+  retry?: () => void;
+}) {
+  return (
+    <div role="alert" className="rounded-card border border-border bg-surface p-4">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
+        <div className="min-w-0">
+          <h2 className="font-serif text-lg font-semibold">{title}</h2>
+          <p className="mt-1 text-sm text-muted">{detail}</p>
+          {retry && (
+            <Button type="button" variant="secondary" className="mt-3" onClick={retry}>
+              Try again
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Toast({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
   const [paused, setPaused] = useState(false);
 
