@@ -238,11 +238,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** LOW — foundational, widely used  
 **Tests:** `npm run typecheck`, `npm run build`  
 **Checklist:**
-- [ ] Verify all DESIGN.md tokens in @theme block
-- [ ] Audit Button variants (primary/secondary/tertiary/destructive)
-- [ ] Audit Badge variants (status + count pills)
+- [x] DONE — verified @theme tokens in frontend/src/index.css:6-35; border value differs from DESIGN.md:15 and was left unchanged
+- [x] DONE — Button variants tokenized (hover colour + 4px grid spacing) in frontend/src/ui/Button.tsx
+- [x] DONE — Badge status variants are token-based; count pills belong to navigation (later batch)
 - [ ] Audit Table ResponsiveTable usage
-- [ ] Audit empty states on all list pages
+- [x] DONE — NOT TRUE: list pages already use shared EmptyState (see section 2)
 - [ ] Audit loading skeletons on all async pages
 
 ### Batch 2: Navigation & Layout Shell
