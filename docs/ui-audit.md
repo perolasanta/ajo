@@ -250,10 +250,10 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** MEDIUM — affects all authenticated pages  
 **Tests:** `npm run test:roles`, navigation tests  
 **Checklist:**
-- [ ] Verify sidebar 240px / drawer below 1024px
-- [ ] Verify breadcrumb + title + action header pattern
-- [ ] Audit badge counts per role
-- [ ] Audit mobile drawer behavior (focus trap, body scroll lock)
+- [x] DONE — CONFIRMED: 240px sidebar grid and drawer below lg; shell surfaces now use bg-bg/bg-primary tokens (frontend/src/App.tsx:180,191,212)
+- [x] DONE — CONFIRMED: breadcrumb, serif title and action slot at frontend/src/ui/PageHeader.tsx:9-22 (no change needed)
+- [x] DONE — CONFIRMED: role-gated badge counts at frontend/src/navigation.js:75-120; badge colours now use gold/primary/ring-bg (frontend/src/App.tsx:153,204)
+- [x] DONE — CONFIRMED: modal Radix Dialog drawer, labelled close and skip link with focusable main (frontend/src/App.tsx:181-229)
 
 ### Batch 3: Shared States (Loading, Empty, Error, Success)
 **Files:** `src/ui/Feedback.tsx`, page components  

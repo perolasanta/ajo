@@ -150,7 +150,7 @@ function Shell({
               {badgeText !== null && (
                 <span
                   aria-label={`${actionCount} action ${actionCount === 1 ? "item" : "items"}`}
-                  className="ml-3 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EBC26E] px-1.5 text-[11px] font-semibold leading-none text-[#15332E]"
+                  className="ml-3 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-semibold leading-none text-primary"
                 >
                   {badgeText}
                 </span>
@@ -178,11 +178,17 @@ function Shell({
 
   return (
     <div className="min-h-[100dvh] bg-bg lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <aside className="hidden flex-col bg-sidebar p-5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto">
         {navigationContent}
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-[#F2F2EC]/95 px-4 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-bg/95 px-4 backdrop-blur lg:hidden">
           <Dialog.Root open={drawer} onOpenChange={setDrawer}>
             <Dialog.Trigger asChild>
               <button
@@ -195,7 +201,7 @@ function Shell({
                 {totalActionCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EBC26E] px-1 text-[10px] font-semibold leading-none text-[#15332E] ring-2 ring-[#F2F2EC]"
+                    className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-semibold leading-none text-primary ring-2 ring-bg"
                   >
                     {formatMenuBadge(totalActionCount)}
                   </span>
@@ -203,7 +209,7 @@ function Shell({
               </button>
             </Dialog.Trigger>
             <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-[#0E2F2B]/55 data-[state=closed]:animate-out data-[state=open]:animate-in" />
+              <Dialog.Overlay className="fixed inset-0 z-40 bg-primary/55 data-[state=closed]:animate-out data-[state=open]:animate-in" />
               <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(86vw,300px)] flex-col bg-sidebar px-[max(1.25rem,env(safe-area-inset-left))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] shadow-xl transition-transform duration-200 data-[state=closed]:-translate-x-full data-[state=open]:translate-x-0 motion-reduce:transition-none">
                 <Dialog.Title className="sr-only">Navigation</Dialog.Title>
                 <Dialog.Close asChild>
@@ -223,7 +229,7 @@ function Shell({
             Ajo
           </Link>
         </header>
-        <main className="mx-auto min-w-0 max-w-[1200px] p-4 sm:p-6">
+        <main id="main-content" tabIndex={-1} className="mx-auto min-w-0 max-w-[1200px] p-4 sm:p-6">
           {notice && (
             <p
               role="status"
