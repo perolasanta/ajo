@@ -182,7 +182,7 @@ function Shell({
         {navigationContent}
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-[#F2F2EC]/95 px-4 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-bg/95 px-4 backdrop-blur lg:hidden">
           <Dialog.Root open={drawer} onOpenChange={setDrawer}>
             <Dialog.Trigger asChild>
               <button
@@ -203,7 +203,7 @@ function Shell({
               </button>
             </Dialog.Trigger>
             <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-[#0E2F2B]/55 data-[state=closed]:animate-out data-[state=open]:animate-in" />
+              <Dialog.Overlay className="fixed inset-0 z-40 bg-primary/55 data-[state=closed]:animate-out data-[state=open]:animate-in" />
               <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(86vw,300px)] flex-col bg-sidebar px-[max(1.25rem,env(safe-area-inset-left))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] shadow-xl transition-transform duration-200 data-[state=closed]:-translate-x-full data-[state=open]:translate-x-0 motion-reduce:transition-none">
                 <Dialog.Title className="sr-only">Navigation</Dialog.Title>
                 <Dialog.Close asChild>
