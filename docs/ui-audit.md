@@ -260,11 +260,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Risk:** MEDIUM — affects user perception of robustness  
 **Tests:** visual verification, manual testing  
 **Checklist:**
-- [ ] CONFIRMED — shared Skeleton with caller geometry at frontend/src/ui/Feedback.tsx:4-9; section shapes at frontend/src/pages/PaymentsPage.tsx:52-59 and frontend/src/pages/PayrollPage.tsx:90-96
-- [ ] CONFIRMED — icon, message and optional CTA at frontend/src/ui/Feedback.tsx:11-26
-- [ ] CONFIRMED — inline non-blocking errors with Try again at frontend/src/pages/MembersPage.tsx:28-38, PaymentsPage.tsx:39-48, StaffPage.tsx:39-47 (no shared component yet)
-- [ ] NOT TRUE — Toast exists at frontend/src/ui/Feedback.tsx:28-46 but is used only on the dev DesignPage (frontend/src/pages/DesignPage.tsx:206), not on real pages
-- [ ] CONFIRMED — `truncate` used in frontend/src/App.tsx:260-261; no `line-clamp` usage found in frontend/src
+- [x] DONE — CONFIRMED: shared Skeleton plus ListSkeleton geometry at frontend/src/ui/Feedback.tsx:4-27, adopted by Payments and Payroll list pages
+- [x] DONE — CONFIRMED: icon, message and optional CTA at frontend/src/ui/Feedback.tsx:34-47 (no change needed)
+- [x] DONE — CONFIRMED: shared non-blocking ErrorState with Try again at frontend/src/ui/Feedback.tsx:49-71; Dashboard uses it for both its page error and its action-count section
+- [x] DONE — NOT TRUE: Toast is dev-only (frontend/src/pages/DesignPage.tsx:206); no implementation, outside confirmed scope
+- [x] DONE — CONFIRMED: `truncate` in frontend/src/App.tsx:260-261, no `line-clamp` usage (audit only, no change needed)
 
 ### Batch 4: Members & Loans (Highest Traffic)
 **Files:** `MembersPage.tsx`, `MemberDetailPage.tsx`, `LoansPage.tsx`, `LoanDetailPage.tsx`  
