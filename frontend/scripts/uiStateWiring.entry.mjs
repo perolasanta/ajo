@@ -9,6 +9,8 @@ import MembersPage from "../src/pages/MembersPage";
 import LoansPage, { NewLoanApplicationPage } from "../src/pages/LoansPage";
 import PaymentsPage from "../src/pages/PaymentsPage";
 import { PaymentCashPanel } from "../src/pages/PaymentCashPanel";
+import DisbursementsPage from "../src/pages/DisbursementsPage";
+import PayrollPage from "../src/pages/PayrollPage";
 
 const roles = ["officer", "committee", "treasurer", "admin", "auditor"];
 const session = { user_id: "u1", email: "ada@example.test", full_name: "Ada", roles };
@@ -127,3 +129,22 @@ stateTests(
   },
   React.createElement(PaymentCashPanel, { roles: ["treasurer"], userId: "u1" }),
 );
+
+stateTests(
+  "Disbursements",
+  DisbursementsPage,
+  "/disbursements",
+  "disbursements",
+  {
+    loading: /Loading disbursements/,
+    empty: /No disbursements found/,
+    error: /Disbursements could not be loaded/,
+  },
+  { "ready-disbursement-loans": { items: [] } },
+);
+
+stateTests("Payroll", PayrollPage, "/payroll", "payroll-runs", {
+  loading: /Loading payroll runs/,
+  empty: /No payroll runs yet/,
+  error: /Payroll runs could not be loaded/,
+});
