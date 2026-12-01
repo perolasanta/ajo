@@ -10,6 +10,24 @@ export function Skeleton({ className }: { className?: string }) {
     />
   );
 }
+export function ListSkeleton({
+  rows = 3,
+  className,
+  label = "Loading",
+}: {
+  rows?: number;
+  className?: string;
+  label?: string;
+}) {
+  return (
+    <div className="space-y-3" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <Skeleton key={index} className={className} />
+      ))}
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   detail,
