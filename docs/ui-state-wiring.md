@@ -5,17 +5,17 @@ Scope: every page and tab component that loads data through `useQuery`. "Shared"
 | Page / tab | Data hook(s) and fetch | Shared loading | Shared empty | Shared error with Retry |
 |---|---|---|---|---|
 | Dashboard | `session` `/auth/me`, `dashboard` `getDashboardSummary`, `actionSummary` `getNotificationSummary` | yes | yes | yes (shared `ErrorState` for dashboard and action-count section) |
-| Members | `members` `getMembers` | yes (`MemberSkeleton`) | yes | no — local `ErrorState` wrapper |
-| Loans list | `session`, `summary`, `loans` `getLoanApplications` | yes | yes | no — local `ErrorState` wrapper |
-| New loan application (Loans tab) | `members` `getMembers`, `products` `getLoanProducts`, `member` `getMember` | partial (inputs disabled, no Skeleton) | no | no — inline field errors |
+| Members | `members` `getMembers` | yes (`MemberSkeleton`) | yes | yes — shared `ErrorState` |
+| Loans list | `session`, `summary`, `loans` `getLoanApplications` | yes | yes | yes — shared `ErrorState` |
+| New loan application (Loans tab) | `members` `getMembers`, `products` `getLoanProducts`, `member` `getMember` | yes (`ListSkeleton`) | yes | yes — shared `ErrorState` for members and products |
 | Loan detail | `detail` `getLoanApplication`, `session`, `beneficiary` `getMember` | yes (`Skeleton`) | yes | no — inline empty/error returns |
-| Payments inbox (list + needed tab) | `session`, `summary`, `payments` `getPayments` | yes (`ListSkeleton`) | yes | no — local `PaymentsError` |
-| Payments cash tab / `PaymentCashPanel` | `receipts` `getCashAwaitingDeposit`, `summary` `getCashOnHandSummary` | yes (`Skeleton`) | yes | no — inline `role="alert"` + Retry |
-| Payment receipt | `session`, `payment` `getPayment` | yes (`Skeleton`) | yes | no — whole-page `EmptyState` error, no Retry |
+| Payments inbox (list + needed tab) | `session`, `summary`, `payments` `getPayments` | yes (`ListSkeleton`) | yes | yes — shared `ErrorState` for session and payments |
+| Payments cash tab / `PaymentCashPanel` | `receipts` `getCashAwaitingDeposit`, `summary` `getCashOnHandSummary` | yes (`Skeleton`) | yes | yes — shared `ErrorState` for both queries |
+| Payment receipt | `session`, `payment` `getPayment` | yes (`Skeleton`) | yes | yes — shared `ErrorState` with Retry for both queries |
 | Payment record form | `members` `getMembers`, `loans` `getMemberLoans` | no (controls disabled) | no | no — inline alerts, manual retry link |
-| Disbursements list | `session`, `readyLoans`, `summary`, `disbursements` | yes (`Skeleton`) | yes | no — local `ListError` |
-| Disbursement detail | `session`, `detail` `getDisbursement` | yes (`Skeleton`) | yes | no — local `DetailError` |
-| Payroll list | `session`, `profiles`, `summary`, `runs` | yes (`ListSkeleton`) | yes | no — local `ListError` |
+| Disbursements list | `session`, `readyLoans`, `summary`, `disbursements` | yes (`Skeleton`) | yes | yes — shared `ErrorState` |
+| Disbursement detail | `session`, `detail` `getDisbursement` | yes (`Skeleton`) | yes | no — local `DetailError` (remaining) |
+| Payroll list | `session`, `profiles`, `summary`, `runs` | yes (`ListSkeleton`) | yes | yes — shared `ErrorState` for runs |
 | Payroll detail | `session`, `run` `getPayrollRun` | yes (`Skeleton`) | yes | no — local `DetailError` |
 | Dividends list | `session`, `effectivePolicyQuery`, `runs`, `run` detail, `members` | yes (`Skeleton`) | yes | no — inline error paragraphs and local empty error |
 | Share purchases | `session`, `summary`, `members`, `savings`, `purchases` | partial (`Skeleton`) | yes | no — inline errors, silent `savings` fallback |
@@ -29,4 +29,8 @@ Scope: every page and tab component that loads data through `useQuery`. "Shared"
 | Withdrawal requests | `session`, `summary`, `requests` | yes (`Skeleton`) | yes | no — inline error paragraph |
 | Notifications | `telegram` `/me/telegram` | no | no | no — inline text |
 
-Gaps to close: shared error-with-retry in every section, loading/empty text in the Account, Notifications, Settings, and form sections, and removal of silent `?? []` / `?? {}` fallbacks on query errors.
+Wired in this change (with real-page render tests): Members, Loans list, New loan application, Payments inbox, Payments cash panel, Disbursements list, Payroll list. Payment receipt is wired but not yet render-tested.
+
+Remaining gaps: shared error-with-retry in Loan detail, Payment record form, Disbursement detail, Payroll detail, Dividends (list/detail), Share purchases, Share register, Bank statements, Audit, Staff, Settings tabs, Account sections, Member detail tabs, Withdrawal requests and Notifications; loading/empty text in Account, Notifications, Settings and form sections; removal of silent `?? []` fallbacks on query errors.
+
+Test harness: `scripts/build-state-tests.cjs` bundles `scripts/uiStateWiring.entry.mjs` with a query stand-in and a button handler recorder (installed `esbuild`, no new packages). Run `node scripts/build-state-tests.cjs && node --test src/uiStateWiring.generated.cjs`.
