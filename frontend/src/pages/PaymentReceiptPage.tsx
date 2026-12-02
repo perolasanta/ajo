@@ -5,7 +5,7 @@ import type { PaymentListItem } from "../api/schema";
 import { PaymentDecisionActions } from "./PaymentDecisionActions";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateReceived, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -28,13 +28,26 @@ export default function PaymentReceiptPage() {
   });
 
   if (session.isPending || payment.isPending) return <Skeleton className="h-64 w-full" />;
-  if (session.isError || payment.isError || !payment.data) {
+  if (payment.isError) {
     return (
-      <EmptyState
+      <ErrorState
         title="Payment could not be loaded"
-        detail={readable(payment.error ?? session.error)}
+        detail={readable(payment.error)}
+        retry={() => void payment.refetch()}
       />
     );
+  }
+  if (session.isError) {
+    return (
+      <ErrorState
+        title="Session could not be verified"
+        detail={readable(session.error)}
+        retry={() => void session.refetch()}
+      />
+    );
+  }
+  if (!payment.data) {
+    return <EmptyState title="Payment not found" detail="This payment does not exist." />;
   }
 
   const record = payment.data;

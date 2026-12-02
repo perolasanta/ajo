@@ -11,7 +11,7 @@ import type { CashReceipt } from "../api/schema";
 import { completeAttempt, createAttemptKeyState, getAttemptKey } from "../memberActionForm.mjs";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateReceived, Money } from "../ui/Format";
 import { Input } from "../ui/Input";
 import { noEligibleConfirmerWarning, pendingNoConfirmerSummary } from "../paymentNoConfirmer.mjs";
@@ -120,12 +120,11 @@ export function PaymentCashPanel({ roles, userId }: { roles: string[]; userId: s
           </div>
           {summary.isPending && <Skeleton className="mt-3 h-16 w-full" />}
           {summary.isError && (
-            <div className="mt-3 flex items-center gap-2 text-sm text-danger" role="alert">
-              <span>{message(summary.error)}</span>
-              <Button type="button" variant="secondary" onClick={() => void summary.refetch()}>
-                Retry
-              </Button>
-            </div>
+            <ErrorState
+              title="Cash on hand could not be loaded"
+              detail={message(summary.error)}
+              retry={() => void summary.refetch()}
+            />
           )}
           {summary.data && (
             <>
@@ -179,10 +178,10 @@ export function PaymentCashPanel({ roles, userId }: { roles: string[]; userId: s
       )}
       {receipts.isPending && <Skeleton className="h-36 w-full" />}
       {receipts.isError && (
-        <EmptyState
+        <ErrorState
           title="Cash receipts could not be loaded"
           detail={message(receipts.error)}
-          action={<Button onClick={() => void receipts.refetch()}>Try again</Button>}
+          retry={() => void receipts.refetch()}
         />
       )}
       {receipts.data && receipts.data.length === 0 && (

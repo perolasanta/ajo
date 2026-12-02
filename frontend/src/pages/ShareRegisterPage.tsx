@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getShareRegister } from "../api/client";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -78,9 +78,10 @@ export default function ShareRegisterPage() {
 
       {register.isPending && <Skeleton className="h-48 w-full" />}
       {register.isError && (
-        <EmptyState
+        <ErrorState
           title="Share register could not be loaded"
           detail={register.error instanceof Error ? register.error.message : "Please try again."}
+          retry={() => void register.refetch()}
         />
       )}
       {register.data && register.data.items.length === 0 && (

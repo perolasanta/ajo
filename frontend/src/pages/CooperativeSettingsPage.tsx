@@ -23,7 +23,7 @@ import {
 } from "../cooperativeSettings.mjs";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
 import {
@@ -421,7 +421,18 @@ export default function CooperativeSettingsPage() {
   if (session.isPending) return <Skeleton className="h-60" />;
   if (!session.data || session.isError)
     return (
-      <EmptyState title="Settings unavailable" detail="Sign in with an officer or admin account." />
+      <div className="space-y-5">
+        <PageHeader title="Cooperative settings" breadcrumb="Policies and loan products" />
+        <ErrorState
+          title="Settings could not be loaded"
+          detail={
+            session.error instanceof Error
+              ? session.error.message
+              : "Sign in with an officer or admin account."
+          }
+          retry={() => void session.refetch()}
+        />
+      </div>
     );
   if (!session.data.roles.some((role) => ["officer", "admin"].includes(role)))
     return (
@@ -466,6 +477,15 @@ export default function CooperativeSettingsPage() {
           Loan products
         </Button>
       </div>
+      {summary.isError && (
+        <div className="mb-5">
+          <ErrorState
+            title="Action counts could not be loaded"
+            detail={errorText(summary.error)}
+            retry={() => void summary.refetch()}
+          />
+        </div>
+      )}
       {tab === "approval" && (
         <SettingsApprovalTab
           policies={policyQuery.data ?? []}
@@ -517,9 +537,13 @@ export default function CooperativeSettingsPage() {
             </div>
             {policy.isPending && <Skeleton className="mt-5 h-24" />}
             {policy.isError && (
-              <p role="alert" className="mt-4 text-sm text-danger">
-                {errorText(policy.error)}
-              </p>
+              <div className="mt-4">
+                <ErrorState
+                  title="Current policy could not be loaded"
+                  detail={errorText(policy.error)}
+                  retry={() => void policy.refetch()}
+                />
+              </div>
             )}
             {policy.data && (
               <div className="mt-4">
@@ -617,9 +641,13 @@ export default function CooperativeSettingsPage() {
             )}
             {policyQuery.isPending && <Skeleton className="mt-4 h-32" />}
             {policyQuery.isError && (
-              <p role="alert" className="mt-4 text-sm text-danger">
-                {errorText(policyQuery.error)}
-              </p>
+              <div className="mt-4">
+                <ErrorState
+                  title="Policy history could not be loaded"
+                  detail={errorText(policyQuery.error)}
+                  retry={() => void policyQuery.refetch()}
+                />
+              </div>
             )}
             {!policyQuery.isPending && policyQuery.data?.length === 0 && (
               <EmptyState
@@ -829,9 +857,13 @@ export default function CooperativeSettingsPage() {
             )}
             {productsQuery.isPending && <Skeleton className="mt-4 h-32" />}
             {productsQuery.isError && (
-              <p role="alert" className="mt-4 text-sm text-danger">
-                {errorText(productsQuery.error)}
-              </p>
+              <div className="mt-4">
+                <ErrorState
+                  title="Loan products could not be loaded"
+                  detail={errorText(productsQuery.error)}
+                  retry={() => void productsQuery.refetch()}
+                />
+              </div>
             )}
             {!productsQuery.isPending && groupedProducts.size === 0 && (
               <EmptyState
@@ -988,14 +1020,22 @@ function SettingsApprovalTab({
       {actionMessage && <p className="mt-3 text-sm text-emerald-700">{actionMessage}</p>}
       {actionError && <p className="mt-3 text-sm text-red-700">{actionError}</p>}
       {policyError && (
-        <p className="mt-3 text-sm text-red-700">
-          Policies could not be loaded. <button onClick={onRetryPolicies}>Try again</button>
-        </p>
+        <div className="mt-3">
+          <ErrorState
+            title="Policies could not be loaded"
+            detail="Please try again."
+            retry={onRetryPolicies}
+          />
+        </div>
       )}
       {productsError && (
-        <p className="mt-3 text-sm text-red-700">
-          Loan products could not be loaded. <button onClick={onRetryProducts}>Try again</button>
-        </p>
+        <div className="mt-3">
+          <ErrorState
+            title="Loan products could not be loaded"
+            detail="Please try again."
+            retry={onRetryProducts}
+          />
+        </div>
       )}
       {pendingPolicies.map((proposedPolicy) => (
         <ReviewPanel

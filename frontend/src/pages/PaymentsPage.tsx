@@ -10,7 +10,7 @@ import { PaymentDecisionActions } from "./PaymentDecisionActions";
 import { noEligibleConfirmerWarning, pendingNoConfirmerSummary } from "../paymentNoConfirmer.mjs";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, ListSkeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, ListSkeleton } from "../ui/Feedback";
 import { DateReceived, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type ResponsiveColumn } from "../ui/Table";
@@ -36,17 +36,9 @@ function label(value: string): string {
   return value.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-function PaymentsError({ error, retry }: { error: unknown; retry: () => void }) {
-  const detail = error instanceof ApiError ? error.message : "Please try again.";
-  const requestId =
-    error instanceof ApiError && error.requestId ? ` Request ID: ${error.requestId}` : "";
-  return (
-    <EmptyState
-      title="Payments could not be loaded"
-      detail={`${detail}${requestId}`}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
+function errorDetail(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Please try again.";
+  return error.requestId ? `${error.message} Request ID: ${error.requestId}` : error.message;
 }
 
 function PaymentsSkeleton() {
@@ -234,17 +226,21 @@ export default function PaymentsPage() {
 
       {session.isPending && <PaymentsSkeleton />}
       {session.isError && (
-        <EmptyState
-          title="Payments could not be loaded"
-          detail="Your session could not be verified. Refresh and try again."
-          action={<Button onClick={() => void session.refetch()}>Try again</Button>}
+        <ErrorState
+          title="Session could not be verified"
+          detail="Refresh and try again."
+          retry={() => void session.refetch()}
         />
       )}
       {!session.isPending && !session.isError && activeTab !== "cash" && payments.isPending && (
         <PaymentsSkeleton />
       )}
       {!session.isPending && !session.isError && activeTab !== "cash" && payments.isError && (
-        <PaymentsError error={payments.error} retry={() => void payments.refetch()} />
+        <ErrorState
+          title="Payments could not be loaded"
+          detail={errorDetail(payments.error)}
+          retry={() => void payments.refetch()}
+        />
       )}
       {!session.isPending && !session.isError && activeTab !== "cash" && noConfirmerCount > 0 && (
         <p className="mb-4 rounded-control bg-warning-soft p-3 text-sm text-warning" role="alert">

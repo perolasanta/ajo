@@ -11,7 +11,7 @@ import { SHARE_SAVINGS_ERROR, sharePurchaseRequestState } from "../sharePurchase
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -137,6 +137,20 @@ export default function SharePurchasesPage() {
                   </option>
                 ))}
               </select>
+              {members.isPending && (
+                <span className="mt-1 block text-xs text-muted">Loading members</span>
+              )}
+              {members.isError && (
+                <div className="mt-2">
+                  <ErrorState
+                    title="Members could not be loaded"
+                    detail={
+                      members.error instanceof Error ? members.error.message : "Please try again."
+                    }
+                    retry={() => void members.refetch()}
+                  />
+                </div>
+              )}
             </label>
             <label className="text-sm">
               Shares
@@ -154,12 +168,27 @@ export default function SharePurchasesPage() {
               <strong className="mt-1 block text-lg">
                 {savings.data?.balances ? (
                   <Money kobo={savings.data.balances.savings_kobo} />
+                ) : savings.isPending && selectedMember ? (
+                  "Loading savings"
+                ) : savings.isError ? (
+                  "Savings could not be loaded"
                 ) : selectedMember ? (
                   "Loading savings"
                 ) : (
                   "Select a member"
                 )}
               </strong>
+              {savings.isError && (
+                <div className="mt-2">
+                  <ErrorState
+                    title="Savings could not be loaded"
+                    detail={
+                      savings.error instanceof Error ? savings.error.message : "Please try again."
+                    }
+                    retry={() => void savings.refetch()}
+                  />
+                </div>
+              )}
             </div>
             <div className="text-sm">
               Price per share
@@ -201,6 +230,13 @@ export default function SharePurchasesPage() {
           )}
         </Card>
       )}
+      {treasurer && summary.isError && (
+        <ErrorState
+          title="Action counts could not be loaded"
+          detail={summary.error instanceof Error ? summary.error.message : "Please try again."}
+          retry={() => void summary.refetch()}
+        />
+      )}
       <div className="flex gap-2" role="tablist" aria-label="Share purchase views">
         <Button
           role="tab"
@@ -227,9 +263,10 @@ export default function SharePurchasesPage() {
       </div>
       {purchases.isPending && <Skeleton className="h-48 w-full" />}
       {purchases.isError && (
-        <EmptyState
+        <ErrorState
           title="Share purchases could not be loaded"
           detail={purchases.error instanceof Error ? purchases.error.message : "Please try again."}
+          retry={() => void purchases.refetch()}
         />
       )}
       {purchases.data?.items.length === 0 && (

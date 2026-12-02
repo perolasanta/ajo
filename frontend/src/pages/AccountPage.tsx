@@ -8,6 +8,7 @@ import {
 } from "../passwordNotice.js";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { ErrorState } from "../ui/Feedback";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -147,12 +148,11 @@ export default function AccountPage() {
           </p>
         ) : profile.isError || !profile.data ? (
           <div className="mt-4">
-            <p role="alert" className="text-red-800">
-              Unable to load your profile.
-            </p>
-            <Button className="mt-3" variant="secondary" onClick={() => void profile.refetch()}>
-              Retry
-            </Button>
+            <ErrorState
+              title="Profile could not be loaded"
+              detail="Please try again."
+              retry={() => void profile.refetch()}
+            />
           </div>
         ) : (
           <>
@@ -272,12 +272,11 @@ export default function AccountPage() {
             </p>
           ) : sessions.isError ? (
             <div className="mt-4">
-              <p role="alert" className="text-red-800">
-                Unable to load active sessions.
-              </p>
-              <Button className="mt-3" variant="secondary" onClick={() => void sessions.refetch()}>
-                Retry
-              </Button>
+              <ErrorState
+                title="Active sessions could not be loaded"
+                detail="Please try again."
+                retry={() => void sessions.refetch()}
+              />
             </div>
           ) : sessions.data.items.length === 0 ? (
             <p className="mt-4 text-sm text-muted">No active sessions to show.</p>
@@ -337,12 +336,11 @@ export default function AccountPage() {
             </p>
           ) : telegram.isError ? (
             <div className="mt-3">
-              <p role="alert" className="text-red-800">
-                Unable to load Telegram status.
-              </p>
-              <Button className="mt-3" variant="secondary" onClick={() => void telegram.refetch()}>
-                Retry
-              </Button>
+              <ErrorState
+                title="Telegram status could not be loaded"
+                detail="Please try again."
+                retry={() => void telegram.refetch()}
+              />
             </div>
           ) : (
             <>

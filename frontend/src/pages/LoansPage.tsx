@@ -14,7 +14,7 @@ import type { MemberDetail } from "../api/schema";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, ListSkeleton, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { Field } from "../ui/Field";
 import { Input } from "../ui/Input";
@@ -37,24 +37,9 @@ function useDebouncedValue(value: string, delay = 300) {
   return debounced;
 }
 
-function ErrorState({
-  error,
-  retry,
-  title = "Loans could not be loaded",
-}: {
-  error: unknown;
-  retry: () => void;
-  title?: string;
-}) {
-  const message = error instanceof ApiError ? error.message : "Please try again.";
-  const requestId = error instanceof ApiError ? error.requestId : undefined;
-  return (
-    <EmptyState
-      title={title}
-      detail={`${message}${requestId ? ` Request ID: ${requestId}` : ""}`}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
+function errorDetail(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Please try again.";
+  return error.requestId ? `${error.message} Request ID: ${error.requestId}` : error.message;
 }
 
 export default function LoansPage() {
@@ -167,7 +152,13 @@ export default function LoansPage() {
         </Select>
       </div>
       {loans.isPending && <LoansSkeleton />}
-      {loans.isError && <ErrorState error={loans.error} retry={() => void loans.refetch()} />}
+      {loans.isError && (
+        <ErrorState
+          title="Loans could not be loaded"
+          detail={errorDetail(loans.error)}
+          retry={() => void loans.refetch()}
+        />
+      )}
       {loans.data && loans.data.items.length === 0 && (
         <EmptyState
           title="No loan applications found"
@@ -358,43 +349,62 @@ export function NewLoanApplicationPage() {
               {apiError}
             </p>
           )}
-          <Field
-            label="Member"
-            error={members.isError ? "Members could not be loaded." : undefined}
-          >
-            <Select
-              value={memberId}
-              onChange={(event) => {
-                setMemberId(event.target.value);
-                setAccountId("");
-              }}
-              disabled={members.isPending}
-            >
-              <option value="">Choose a member</option>
-              {(members.data ?? []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.full_name} · {item.member_no}
-                </option>
-              ))}
-            </Select>
+          <Field label="Member">
+            {members.isPending ? (
+              <ListSkeleton rows={3} className="h-10 w-full" label="Loading members" />
+            ) : members.isError ? (
+              <ErrorState
+                title="Members could not be loaded"
+                detail={errorDetail(members.error)}
+                retry={() => void members.refetch()}
+              />
+            ) : (members.data ?? []).length === 0 ? (
+              <EmptyState
+                title="No members found"
+                detail="No members are available for this application."
+              />
+            ) : (
+              <Select
+                value={memberId}
+                onChange={(event) => {
+                  setMemberId(event.target.value);
+                  setAccountId("");
+                }}
+              >
+                <option value="">Choose a member</option>
+                {(members.data ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.full_name} · {item.member_no}
+                  </option>
+                ))}
+              </Select>
+            )}
           </Field>
-          <Field
-            label="Loan product"
-            error={products.isError ? "Loan products could not be loaded." : undefined}
-          >
-            <Select
-              value={productId}
-              onChange={(event) => setProductId(event.target.value)}
-              disabled={products.isPending}
-            >
-              <option value="">Choose a product</option>
-              {(products.data ?? []).map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.name} · {formatRate(product.annual_rate_bps)} ·{" "}
-                  {product.min_tenor_months}–{product.max_tenor_months} months
-                </option>
-              ))}
-            </Select>
+          <Field label="Loan product">
+            {products.isPending ? (
+              <ListSkeleton rows={3} className="h-10 w-full" label="Loading loan products" />
+            ) : products.isError ? (
+              <ErrorState
+                title="Loan products could not be loaded"
+                detail={errorDetail(products.error)}
+                retry={() => void products.refetch()}
+              />
+            ) : (products.data ?? []).length === 0 ? (
+              <EmptyState
+                title="No loan products found"
+                detail="No loan products are configured."
+              />
+            ) : (
+              <Select value={productId} onChange={(event) => setProductId(event.target.value)}>
+                <option value="">Choose a product</option>
+                {(products.data ?? []).map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name} · {formatRate(product.annual_rate_bps)} ·{" "}
+                    {product.min_tenor_months}–{product.max_tenor_months} months
+                  </option>
+                ))}
+              </Select>
+            )}
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
