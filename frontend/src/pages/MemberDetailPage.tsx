@@ -11,6 +11,7 @@ import {
   request,
 } from "../api/client";
 import { canSeeMemberFinancialActions } from "../memberFinancialPolicy.js";
+import { formatNaira } from "../lib";
 import type { MemberActivityPage, MemberLoanPage, MemberStatementPage } from "../api/schema";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -575,7 +576,7 @@ function Actions({
     actionLock.current = true;
     if (
       !window.confirm(
-        `${kind === "contribution" ? "Record contribution" : "Request withdrawal"} of ₦${(kobo / 100).toFixed(2)} for ${memberName}?`,
+        `${kind === "contribution" ? "Record contribution" : "Request withdrawal"} of ${formatNaira(kobo)} for ${memberName}?`,
       )
     ) {
       actionLock.current = false;
@@ -634,7 +635,7 @@ function Actions({
     }
     if (
       !window.confirm(
-        `${action === "approve" ? "Approve and post" : "Reject"} ₦${(item.amount_kobo / 100).toFixed(2)} for ${memberName}?`,
+        `${action === "approve" ? "Approve and post" : "Reject"} ${formatNaira(item.amount_kobo)} for ${memberName}?`,
       )
     ) {
       actionLock.current = false;
