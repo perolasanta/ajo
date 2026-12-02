@@ -18,6 +18,8 @@ import BankStatementsPage from "../src/pages/BankStatementsPage";
 import CooperativeSettingsPage from "../src/pages/CooperativeSettingsPage";
 import AuditPage from "../src/pages/AuditPage";
 import StaffPage from "../src/pages/StaffPage";
+import MemberDetailPage from "../src/pages/MemberDetailPage";
+import WithdrawalRequestsPage from "../src/pages/WithdrawalRequestsPage";
 
 if (!globalThis.window) {
   globalThis.window = {
@@ -298,3 +300,41 @@ stateTests(
   },
   { staff: { items: [], total: 0 } },
 );
+
+stateTests(
+  "Withdrawal requests",
+  WithdrawalRequestsPage,
+  "/withdrawal-requests",
+  "withdrawal-request-queue",
+  {
+    loading: /Loading/i,
+    empty: /No withdrawal requests/,
+    error: /Withdrawal requests could not be loaded/,
+  },
+  { "withdrawal-request-queue": { items: [], total: 0 } },
+);
+
+test("Member detail renders loading text while its fetch is pending", () => {
+  const { html } = renderPage(MemberDetailPage, "/members/:memberId", {
+    data: {},
+    pendingKeys: ["member"],
+  }, "/members/m1");
+  assert.match(html, /Loading/i);
+});
+
+test("Member detail renders an error and retry button when the fetch fails", () => {
+  const { html, buttons } = renderPage(MemberDetailPage, "/members/:memberId", {
+    data: {},
+    errorKeys: ["member"],
+  }, "/members/m1");
+  assert.match(html, /Member could not be loaded/);
+  assert.match(html, /Try again/);
+  assert.equal(typeof retryHandler(buttons), "function");
+});
+
+test("Member detail retry calls the same fetch again", () => {
+  const state = { data: {}, errorKeys: ["member"], refetches: 0 };
+  const { buttons } = renderPage(MemberDetailPage, "/members/:memberId", state, "/members/m1");
+  retryHandler(buttons)();
+  assert.equal(state.refetches, 1);
+});

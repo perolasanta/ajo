@@ -5,7 +5,7 @@ import { getNotificationSummary, getWithdrawalRequests, request } from "../api/c
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -97,6 +97,13 @@ export default function WithdrawalRequestsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Withdrawal requests" breadcrumb="Members / Requests" />
+      {summary.isError && (
+        <ErrorState
+          title="Action counts could not be loaded"
+          detail={summary.error instanceof Error ? summary.error.message : "Please try again."}
+          retry={() => void summary.refetch()}
+        />
+      )}
       {officer && (
         <p className="rounded-control bg-amber-50 p-3 text-sm text-amber-950">
           Officers can review pending requests; only a treasurer may approve or reject them.
@@ -129,10 +136,10 @@ export default function WithdrawalRequestsPage() {
       )}
       {requests.isPending && <Skeleton className="h-48 w-full" />}
       {requests.isError && (
-        <EmptyState
+        <ErrorState
           title="Withdrawal requests could not be loaded"
           detail={requests.error instanceof Error ? requests.error.message : "Please try again."}
-          action={<Button onClick={() => void requests.refetch()}>Try again</Button>}
+          retry={() => void requests.refetch()}
         />
       )}
       {requests.data && requests.data.items.length === 0 && (

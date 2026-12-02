@@ -15,7 +15,7 @@ import type { MemberActivityPage, MemberLoanPage, MemberStatementPage } from "..
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateReceived, DateTime, Money, RecordedAt } from "../ui/Format";
 import { completeAttempt, createAttemptKeyState, getAttemptKey } from "../memberActionForm.mjs";
 import { PageHeader } from "../ui/PageHeader";
@@ -60,7 +60,17 @@ export default function MemberDetailPage() {
   });
   if (detail.isPending) return <MemberDetailSkeleton />;
   if (detail.isError || !detail.data)
-    return <MemberError error={detail.error} retry={() => void detail.refetch()} />;
+    return (
+      <ErrorState
+        title="Member could not be loaded"
+        detail={
+          detail.error instanceof ApiError
+            ? `${detail.error.message}${detail.error.requestId ? ` Request ID: ${detail.error.requestId}` : ""}`
+            : "Please try again."
+        }
+        retry={() => void detail.refetch()}
+      />
+    );
   const member = detail.data;
   const changeSection = (value: Section) => {
     setSection(value);
@@ -123,6 +133,7 @@ export default function MemberDetailPage() {
             query={tabQuery.data as MemberStatementPage | undefined}
             isPending={tabQuery.isPending}
             isError={tabQuery.isError}
+            refetch={() => void tabQuery.refetch()}
             page={page}
             setPage={setPage}
           />
@@ -132,6 +143,7 @@ export default function MemberDetailPage() {
             query={tabQuery.data as MemberLoanPage | undefined}
             isPending={tabQuery.isPending}
             isError={tabQuery.isError}
+            refetch={() => void tabQuery.refetch()}
             page={page}
             setPage={setPage}
           />
@@ -141,6 +153,7 @@ export default function MemberDetailPage() {
             query={tabQuery.data as MemberActivityPage | undefined}
             isPending={tabQuery.isPending}
             isError={tabQuery.isError}
+            refetch={() => void tabQuery.refetch()}
             page={page}
             setPage={setPage}
           />
@@ -250,16 +263,32 @@ type TabProps<T> = {
   query?: T;
   isPending: boolean;
   isError: boolean;
+  refetch: () => void;
   page: number;
   setPage: (page: number) => void;
 };
-function Statement({ query, isPending, isError, page, setPage }: TabProps<MemberStatementPage>) {
+function Statement({
+  query,
+  isPending,
+  isError,
+  refetch,
+  page,
+  setPage,
+}: TabProps<MemberStatementPage>) {
   if (isPending) return <TabSkeleton />;
   if (isError)
     return (
-      <ComingSoon
+      <ErrorState
         title="Statement unavailable"
         detail="The member statement could not be loaded."
+        retry={refetch}
+      />
+    );
+  if (query && query.items.length === 0)
+    return (
+      <EmptyState
+        title="No statement entries"
+        detail="This member has no statement entries in this view."
       />
     );
   return (
@@ -313,10 +342,18 @@ function Statement({ query, isPending, isError, page, setPage }: TabProps<Member
     </Paginated>
   );
 }
-function Loans({ query, isPending, isError, page, setPage }: TabProps<MemberLoanPage>) {
+function Loans({ query, isPending, isError, refetch, page, setPage }: TabProps<MemberLoanPage>) {
   if (isPending) return <TabSkeleton />;
   if (isError)
-    return <ComingSoon title="Loans unavailable" detail="The member loans could not be loaded." />;
+    return (
+      <ErrorState
+        title="Loans unavailable"
+        detail="The member loans could not be loaded."
+        retry={refetch}
+      />
+    );
+  if (query && query.items.length === 0)
+    return <EmptyState title="No loans" detail="This member has no loan applications." />;
   return (
     <Paginated
       page={page}
@@ -379,12 +416,25 @@ function Loans({ query, isPending, isError, page, setPage }: TabProps<MemberLoan
     </Paginated>
   );
 }
-function Activity({ query, isPending, isError, page, setPage }: TabProps<MemberActivityPage>) {
+function Activity({
+  query,
+  isPending,
+  isError,
+  refetch,
+  page,
+  setPage,
+}: TabProps<MemberActivityPage>) {
   if (isPending) return <TabSkeleton />;
   if (isError)
     return (
-      <ComingSoon title="Activity unavailable" detail="Member activity could not be loaded." />
+      <ErrorState
+        title="Activity unavailable"
+        detail="Member activity could not be loaded."
+        retry={refetch}
+      />
     );
+  if (query && query.items.length === 0)
+    return <EmptyState title="No activity" detail="This member has no recorded activity." />;
   return (
     <Paginated
       page={page}
@@ -714,7 +764,20 @@ function Actions({
       <Card>
         <h2 className="font-serif text-lg font-semibold">Withdrawal requests</h2>
         {requests.isError ? (
-          <p className="mt-3 text-sm text-danger">Could not load withdrawal requests.</p>
+          <div className="mt-3">
+            <ErrorState
+              title="Withdrawal requests could not be loaded"
+              detail="Please try again."
+              retry={() => void requests.refetch()}
+            />
+          </div>
+        ) : requests.data?.items.length === 0 ? (
+          <div className="mt-3">
+            <EmptyState
+              title="No withdrawal requests"
+              detail="Requests for this member will appear here."
+            />
+          </div>
         ) : (
           <ul className="mt-3 divide-y divide-border">
             {requests.data?.items.map((item) => (
@@ -804,17 +867,6 @@ function TabSkeleton() {
       <Skeleton className="h-40 w-full" />
       <Skeleton className="h-8 w-40" />
     </div>
-  );
-}
-function MemberError({ error, retry }: { error: unknown; retry: () => void }) {
-  const requestId = error instanceof ApiError ? error.requestId : undefined;
-  const message = error instanceof ApiError ? error.message : "This member could not be loaded.";
-  return (
-    <EmptyState
-      title="Member could not be loaded"
-      detail={requestId ? `${message} Request ID: ${requestId}` : message}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
   );
 }
 function MemberDetailSkeleton() {
