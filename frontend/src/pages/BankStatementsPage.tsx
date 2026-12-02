@@ -26,7 +26,7 @@ import {
 } from "../bankStatementsUpload.mjs";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -239,6 +239,13 @@ export default function BankStatementsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Bank statements" breadcrumb="Payments / Bank statements" />
+      {session.isError && (
+        <ErrorState
+          title="Your session could not be loaded"
+          detail={errorMessage(session.error, "Please try again.")}
+          retry={() => void session.refetch()}
+        />
+      )}
       <Card>
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
@@ -284,7 +291,7 @@ export default function BankStatementsPage() {
             {fileError}
           </p>
         )}
-        {!canManage && !session.isPending && (
+        {!canManage && !session.isPending && !session.isError && (
           <p className="mt-3 text-sm text-muted" role="status">
             Only officers and treasurers can import or decide bank statement lines.
           </p>
@@ -421,10 +428,10 @@ export default function BankStatementsPage() {
       {lines.isPending ? (
         <StatementRowsSkeleton />
       ) : lines.isError ? (
-        <EmptyState
+        <ErrorState
           title="Statement lines could not be loaded"
           detail={errorMessage(lines.error, "Please try again.")}
-          action={<Button onClick={() => void lines.refetch()}>Try again</Button>}
+          retry={() => void lines.refetch()}
         />
       ) : lines.data?.items.length === 0 ? (
         <EmptyState

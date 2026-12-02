@@ -14,6 +14,7 @@ import PayrollPage from "../src/pages/PayrollPage";
 import DividendsPage from "../src/pages/DividendsPage";
 import SharePurchasesPage from "../src/pages/SharePurchasesPage";
 import ShareRegisterPage from "../src/pages/ShareRegisterPage";
+import BankStatementsPage from "../src/pages/BankStatementsPage";
 
 const roles = ["officer", "committee", "treasurer", "admin", "auditor"];
 const session = { user_id: "u1", email: "ada@example.test", full_name: "Ada", roles };
@@ -228,4 +229,17 @@ stateTests(
       current_unit_price_naira: 100,
     },
   },
+);
+
+stateTests(
+  "Bank statements",
+  BankStatementsPage,
+  "/bank-statements",
+  "bank-statement-lines",
+  {
+    loading: /Loading/i,
+    empty: /No statement lines found/,
+    error: /Statement lines could not be loaded/,
+  },
+  { "bank-statement-lines": { items: [], total: 0 } },
 );
