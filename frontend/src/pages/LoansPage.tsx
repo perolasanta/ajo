@@ -23,6 +23,7 @@ import { Select } from "../ui/Select";
 import { ResponsiveTable, type ResponsiveColumn } from "../ui/Table";
 import { canSubmitLoans } from "../loanPolicy";
 import { formatRate } from "../loanRate.mjs";
+import { formatNaira } from "../lib";
 
 const pageSize = 10;
 
@@ -411,7 +412,7 @@ export function NewLoanApplicationPage() {
               label="Amount (₦)"
               helper={
                 selectedProduct
-                  ? `Range: ₦${(selectedProduct.min_amount_kobo / 100).toLocaleString()}–₦${(selectedProduct.max_amount_kobo / 100).toLocaleString()}`
+                  ? `Range: ${formatNaira(selectedProduct.min_amount_kobo)}–${formatNaira(selectedProduct.max_amount_kobo)}`
                   : undefined
               }
             >

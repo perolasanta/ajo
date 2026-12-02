@@ -296,12 +296,12 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Tests:** `npm run test:roles`, member/loan .mjs tests  
 **Checklist:**
 
-- [ ] Verify role-dependent field display
-- [ ] Verify name fallback: "Unnamed user", "Unknown user"
-- [ ] Verify money format: ₦X,XXX.XX
-- [ ] Verify date format: "24 Oct 2026, 14:05 WAT"
-- [ ] Audit table responsive behavior
-- [ ] Audit timeline component on loan detail
+- [x] DONE — CONFIRMED: role-dependent member fields come from the API allowlist and are only rendered when present (MembersPage.tsx:69-78 conditional columns; MemberDetailPage.tsx:180-236 balance/contact cards); loan destination is gated by `canSeeDestinationAccount` (LoanDetailPage.tsx:64-69).
+- [x] DONE — NOT TRUE: member and loan views render `full_name` directly (MembersPage.tsx:200, LoansPage.tsx:243, MemberDetailPage.tsx:82, LoanDetailPage.tsx:93) and do not use `Unnamed user`/`Unknown user`; decisions.md §2a reserves those fallbacks for actor labels, and member `full_name` is required.
+- [x] DONE — CONFIRMED: list and detail amounts use the shared `formatNaira`/`Money` (lib.ts:2-7, Format.tsx:4-11; MemberDetailPage.tsx:204-226, LoansPage.tsx:256, LoanDetailPage.tsx:185-201); the new-loan range and member action confirms now use it too (LoansPage.tsx:415, MemberDetailPage.tsx:579,638).
+- [ ] NOT TRUE: `DateTime` strips the comma before appending WAT (Format.tsx:15-21), so dates render as `24 Oct 2026 14:05 WAT` rather than `24 Oct 2026, 14:05 WAT`; same known finding as the Date Display section.
+- [x] DONE — CONFIRMED: members and loans lists use `ResponsiveTable` (MembersPage.tsx:151, LoansPage.tsx:181) with a desktop table and mobile cards (Table.tsx:33,68); member-detail tab tables and the loan repayment schedule scroll inside `overflow-x-auto` (MemberDetailPage.tsx:308,365,446; LoanDetailPage.tsx:163).
+- [x] DONE — NOT TRUE: loan detail renders a local timeline rather than the shared `Timeline` (LoanDetailPage.tsx:134-159); the shared component needs actor, role and channel fields that the loan status API does not provide.
 
 ### Batch 5: Payments & Disbursements (Maker-Checker)
 

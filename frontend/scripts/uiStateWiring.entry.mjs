@@ -427,3 +427,84 @@ test("Loan detail retry calls the same fetch again", () => {
   retryHandler(buttons)();
   assert.equal(state.refetches, 1);
 });
+
+const batch4Member = {
+  id: "m1",
+  member_no: "AJ-001",
+  full_name: "Ada Obi",
+  email: "ada@example.test",
+  status: "approved",
+  joined_on: "2026-01-01T00:00:00Z",
+};
+
+test("Members list shows the shared status badge and a keyboard-focusable link", () => {
+  const { html } = renderPage(MembersPage, "/members", { data: { members: [batch4Member] } });
+  assert.match(html, /Approved/);
+  assert.match(html, /focus-visible:outline/);
+  assert.match(html, /href="\/members\/m1"/);
+  assert.doesNotMatch(html, /ada@example\.test/);
+});
+
+test("Members list renders the responsive table and mobile card layout", () => {
+  const { html } = renderPage(MembersPage, "/members", { data: { members: [batch4Member] } });
+  assert.match(html, /md:block/);
+  assert.match(html, /md:hidden/);
+});
+
+test("Loans list formats principal as ₦X,XXX.XX", () => {
+  const { html } = renderPage(LoansPage, "/loans", {
+    data: {
+      "loan-applications": {
+        items: [
+          {
+            id: "l1",
+            member_no: "AJ-001",
+            full_name: "Ada Obi",
+            product_name: "Salary loan",
+            principal_kobo: 123456,
+            tenor_months: 6,
+            annual_rate_bps: 300,
+            status: "approved",
+            submitted_at: "2026-01-01T00:00:00Z",
+            decision: null,
+            decision_reason: null,
+            decided_at: null,
+            consent_statuses: [],
+            guarantor_count: 0,
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 10,
+      },
+    },
+  });
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /Approved/);
+  assert.match(html, /md:hidden/);
+});
+
+test("Member detail formats balances as ₦X,XXX.XX and shows the status badge", () => {
+  const { html } = renderPage(
+    MemberDetailPage,
+    "/members/:memberId",
+    {
+      data: {
+        member: {
+          ...batch4Member,
+          balances: {
+            savings_kobo: 123456,
+            shares_kobo: 200000,
+            dues_paid_kobo: 0,
+            locked_kobo: 0,
+            available_kobo: 123456,
+            active_loans_count: 1,
+          },
+        },
+      },
+    },
+    "/members/m1",
+  );
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /Approved/);
+});
