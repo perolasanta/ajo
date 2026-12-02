@@ -11,26 +11,27 @@ import PaymentsPage from "../src/pages/PaymentsPage";
 import { PaymentCashPanel } from "../src/pages/PaymentCashPanel";
 import DisbursementsPage from "../src/pages/DisbursementsPage";
 import PayrollPage from "../src/pages/PayrollPage";
+import DividendsPage from "../src/pages/DividendsPage";
 
 const roles = ["officer", "committee", "treasurer", "admin", "auditor"];
 const session = { user_id: "u1", email: "ada@example.test", full_name: "Ada", roles };
 
-function renderElement(element, path, config) {
+function renderElement(element, path, config, entry = path) {
   config.data = { session, ...config.data };
   globalThis.__UI_STATE__ = config;
   globalThis.__UI_STATE_BUTTONS__ = [];
   const html = renderToStaticMarkup(
     React.createElement(
       MemoryRouter,
-      { initialEntries: [path] },
+      { initialEntries: [entry] },
       React.createElement(Routes, null, React.createElement(Route, { path, element })),
     ),
   );
   return { html, buttons: globalThis.__UI_STATE_BUTTONS__ };
 }
 
-function renderPage(Page, path, config) {
-  return renderElement(React.createElement(Page), path, config);
+function renderPage(Page, path, config, entry) {
+  return renderElement(React.createElement(Page), path, config, entry);
 }
 
 function retryHandler(buttons) {
@@ -39,9 +40,9 @@ function retryHandler(buttons) {
   return retry.onClick;
 }
 
-function stateTests(name, Page, path, key, { loading, empty, error }, data = {}, element) {
+function stateTests(name, Page, path, key, { loading, empty, error }, data = {}, element, entry) {
   const render = (config) =>
-    element ? renderElement(element, path, config) : renderPage(Page, path, config);
+    element ? renderElement(element, path, config, entry) : renderPage(Page, path, config, entry);
 
   test(`${name} renders loading text while its fetch is pending`, () => {
     const { html } = render({ data: { ...data }, pendingKeys: [key] });
@@ -148,3 +149,43 @@ stateTests("Payroll", PayrollPage, "/payroll", "payroll-runs", {
   empty: /No payroll runs yet/,
   error: /Payroll runs could not be loaded/,
 });
+
+stateTests(
+  "Dividends",
+  DividendsPage,
+  "/dividends",
+  "dividend-runs",
+  {
+    loading: /Loading/i,
+    empty: /No dividend runs/,
+    error: /Dividend runs could not be loaded/,
+  },
+  { "dividend-runs": { items: [], total: 0, page: 1, page_size: 25 } },
+);
+
+stateTests(
+  "Dividend run detail",
+  DividendsPage,
+  "/dividends/:runId",
+  "dividend-run",
+  {
+    loading: /Loading/i,
+    empty: /No allocations/,
+    error: /Dividend run could not be loaded/,
+  },
+  {
+    members: [],
+    "dividend-run": {
+      run_id: "r1",
+      status: "unprocessed",
+      pool_kobo: 0,
+      period_key: "2026",
+      record_date: "2026-01-01",
+      prepared_by: "u1",
+      prepared_at: "2026-01-01T00:00:00Z",
+      items: [],
+    },
+  },
+  null,
+  "/dividends/r1",
+);

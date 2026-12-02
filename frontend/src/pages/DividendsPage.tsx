@@ -23,7 +23,7 @@ import { periodsForFrequency, periodBoundaries, recordDateInPeriod } from "../di
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -136,10 +136,19 @@ function DividendRunList({ roles }: { roles: string[] }) {
       {canPrepare && (
         <Card>
           <h2 className="text-lg font-semibold">Prepare a dividend run</h2>
+          {effectivePolicyQuery.isPending && <Skeleton className="mt-3 h-10 w-full" />}
           {effectivePolicyQuery.isError && (
-            <p role="alert" className="mt-2 text-sm text-danger">
-              Dividend periods could not be loaded. Please try again.
-            </p>
+            <div className="mt-3">
+              <ErrorState
+                title="Dividend periods could not be loaded"
+                detail={
+                  effectivePolicyQuery.error instanceof Error
+                    ? effectivePolicyQuery.error.message
+                    : "Please try again."
+                }
+                retry={() => void effectivePolicyQuery.refetch()}
+              />
+            </div>
           )}
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <label className="text-sm">
@@ -224,10 +233,10 @@ function DividendRunList({ roles }: { roles: string[] }) {
       </h2>
       {runs.isPending && <Skeleton className="h-48 w-full" />}
       {runs.isError && (
-        <EmptyState
+        <ErrorState
           title="Dividend runs could not be loaded"
           detail={runs.error instanceof Error ? runs.error.message : "Please try again."}
-          action={<Button onClick={() => void runs.refetch()}>Try again</Button>}
+          retry={() => void runs.refetch()}
         />
       )}
       {runs.data && items.length === 0 && (
@@ -365,10 +374,10 @@ function DividendRunDetail({
     return (
       <div className="space-y-5">
         <PageHeader title="Dividends" breadcrumb="Members / Dividends" />
-        <EmptyState
+        <ErrorState
           title="Dividend run could not be loaded"
           detail={run.error instanceof Error ? run.error.message : "Please try again."}
-          action={<Button onClick={() => void run.refetch()}>Try again</Button>}
+          retry={() => void run.refetch()}
         />
         <Link to="/dividends" className="text-primary hover:underline">
           Back to dividend runs
@@ -458,6 +467,12 @@ function DividendRunDetail({
       </Card>
       {members.isPending ? (
         <Skeleton className="h-48 w-full" />
+      ) : members.isError ? (
+        <ErrorState
+          title="Shareholder names could not be loaded"
+          detail={members.error instanceof Error ? members.error.message : "Please try again."}
+          retry={() => void members.refetch()}
+        />
       ) : lines.length === 0 ? (
         <EmptyState title="No allocations" detail="This run has no allocated dividend lines." />
       ) : (
