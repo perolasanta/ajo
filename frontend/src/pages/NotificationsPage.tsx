@@ -3,6 +3,7 @@ import { request } from "../api/client";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/PageHeader";
 import { Card } from "../ui/Card";
+import { ErrorState } from "../ui/Feedback";
 
 type TelegramStatus = { linked: boolean };
 type LinkToken = { deep_link: string; expires_in_seconds: number };
@@ -42,9 +43,13 @@ export default function NotificationsPage() {
             Loading Telegram status…
           </p>
         ) : status.isError ? (
-          <p className="mt-4 text-red-800" role="alert">
-            Unable to load Telegram status. Refresh to try again.
-          </p>
+          <div className="mt-4">
+            <ErrorState
+              title="Telegram status could not be loaded"
+              detail="Please try again."
+              retry={() => void status.refetch()}
+            />
+          </div>
         ) : (
           <>
             <p className="mt-3">{status.data.linked ? "Connected" : "Not connected"}</p>

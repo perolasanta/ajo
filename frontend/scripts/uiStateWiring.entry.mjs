@@ -20,6 +20,8 @@ import AuditPage from "../src/pages/AuditPage";
 import StaffPage from "../src/pages/StaffPage";
 import MemberDetailPage from "../src/pages/MemberDetailPage";
 import WithdrawalRequestsPage from "../src/pages/WithdrawalRequestsPage";
+import AccountPage from "../src/pages/AccountPage";
+import NotificationsPage from "../src/pages/NotificationsPage";
 
 if (!globalThis.window) {
   globalThis.window = {
@@ -338,3 +340,29 @@ test("Member detail retry calls the same fetch again", () => {
   retryHandler(buttons)();
   assert.equal(state.refetches, 1);
 });
+
+stateTests(
+  "Account",
+  AccountPage,
+  "/account",
+  "account-sessions",
+  {
+    loading: /Loading active sessions/,
+    empty: /No active sessions to show/,
+    error: /Active sessions could not be loaded/,
+  },
+  { "account-sessions": { items: [] }, "telegram-link": { linked: false } },
+);
+
+stateTests(
+  "Notifications",
+  NotificationsPage,
+  "/notifications",
+  "telegram-link",
+  {
+    loading: /Loading Telegram status/,
+    empty: /Not connected/,
+    error: /Telegram status could not be loaded/,
+  },
+  { "telegram-link": { linked: false } },
+);
