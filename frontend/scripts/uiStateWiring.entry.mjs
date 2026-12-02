@@ -16,6 +16,8 @@ import SharePurchasesPage from "../src/pages/SharePurchasesPage";
 import ShareRegisterPage from "../src/pages/ShareRegisterPage";
 import BankStatementsPage from "../src/pages/BankStatementsPage";
 import CooperativeSettingsPage from "../src/pages/CooperativeSettingsPage";
+import AuditPage from "../src/pages/AuditPage";
+import StaffPage from "../src/pages/StaffPage";
 
 if (!globalThis.window) {
   globalThis.window = {
@@ -266,4 +268,33 @@ stateTests(
     error: /Policy history could not be loaded/,
   },
   { "policy-versions": [], "settings-loan-products": [] },
+);
+
+stateTests(
+  "Audit",
+  AuditPage,
+  "/audit",
+  "audit-events",
+  {
+    loading: /Loading/i,
+    empty: /No audit events found/,
+    error: /Audit events could not be loaded/,
+  },
+  {
+    "audit-events": { items: [], total: 0 },
+    "audit-verify": { ok: true, entries_checked: 0, first_broken_position: null },
+  },
+);
+
+stateTests(
+  "Staff",
+  StaffPage,
+  "/staff",
+  "staff",
+  {
+    loading: /Loading/i,
+    empty: /No staff records/,
+    error: /Staff could not be loaded/,
+  },
+  { staff: { items: [], total: 0 } },
 );

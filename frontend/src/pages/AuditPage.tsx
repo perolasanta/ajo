@@ -6,24 +6,12 @@ import type { AuditEvent } from "../api/audit";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Overlay";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
 
 const pageSize = 25;
-function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
-  const requestId = error instanceof ApiError ? error.requestId : undefined;
-  const message = error instanceof ApiError ? error.message : "Audit events could not be loaded.";
-  return (
-    <EmptyState
-      title="Audit events could not be loaded"
-      detail={requestId ? `${message} Request ID: ${requestId}` : message}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
-}
-
 function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(value),
@@ -108,14 +96,17 @@ export default function AuditPage() {
         </p>
       )}
       {verification.isError && (
-        <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-danger" role="alert">
-          {verification.error instanceof ApiError
-            ? verification.error.message
-            : "Audit-chain verification could not be completed."}
-          <Button size="sm" variant="secondary" onClick={() => void verification.refetch()}>
-            Try again
-          </Button>
-        </p>
+        <div className="mb-4">
+          <ErrorState
+            title="Audit-chain verification could not be completed"
+            detail={
+              verification.error instanceof ApiError
+                ? verification.error.message
+                : "Please try again."
+            }
+            retry={() => void verification.refetch()}
+          />
+        </div>
       )}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <label className="text-sm font-medium">
@@ -166,7 +157,15 @@ export default function AuditPage() {
           <Skeleton className="h-16" />
         </div>
       )}
-      {audit.isError && <ErrorState error={audit.error} retry={() => void audit.refetch()} />}
+      {audit.isError && (
+        <ErrorState
+          title="Audit events could not be loaded"
+          detail={
+            audit.error instanceof ApiError ? audit.error.message : "Please try again."
+          }
+          retry={() => void audit.refetch()}
+        />
+      )}
       {audit.data && events.length === 0 && (
         <EmptyState
           title="No audit events found"

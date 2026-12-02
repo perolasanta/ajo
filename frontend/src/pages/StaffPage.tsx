@@ -15,7 +15,7 @@ import {
 import type { RoleChangeProposal, StaffRecord, StaffRole } from "../api/schema";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
 
@@ -34,16 +34,6 @@ type Session = { user_id: string; roles: string[] };
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
-}
-
-function PageError({ title, error, retry }: { title: string; error: unknown; retry: () => void }) {
-  return (
-    <EmptyState
-      title={title}
-      detail={errorMessage(error, "Please try again.")}
-      action={<Button onClick={retry}>Try again</Button>}
-    />
-  );
 }
 
 function formatDate(value: string): string {
@@ -152,6 +142,15 @@ export default function StaffPage() {
   return (
     <>
       <PageHeader title="Staff management" breadcrumb="Staff and role-change proposals" />
+      {summary.isError && (
+        <div className="mb-6">
+          <ErrorState
+            title="Action counts could not be loaded"
+            detail={errorMessage(summary.error, "Please try again.")}
+            retry={() => void summary.refetch()}
+          />
+        </div>
+      )}
       <section className="mb-8 rounded-card border border-border bg-surface p-4 sm:p-5">
         <h2 className="font-serif text-xl font-semibold">Propose a role change</h2>
         <p className="mt-1 text-sm text-muted">
@@ -287,9 +286,9 @@ export default function StaffPage() {
         </div>
         {staff.isPending && <Skeleton className="h-40" />}
         {staff.isError && (
-          <PageError
+          <ErrorState
             title="Staff could not be loaded"
-            error={staff.error}
+            detail={errorMessage(staff.error, "Please try again.")}
             retry={() => void staff.refetch()}
           />
         )}
@@ -431,9 +430,9 @@ export default function StaffPage() {
         )}
         {proposals.isPending && <Skeleton className="h-40" />}
         {proposals.isError && (
-          <PageError
+          <ErrorState
             title="Proposals could not be loaded"
-            error={proposals.error}
+            detail={errorMessage(proposals.error, "Please try again.")}
             retry={() => void proposals.refetch()}
           />
         )}
