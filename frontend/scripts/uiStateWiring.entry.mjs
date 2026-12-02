@@ -485,21 +485,26 @@ test("Loans list formats principal as ₦X,XXX.XX", () => {
 });
 
 test("Member detail formats balances as ₦X,XXX.XX and shows the status badge", () => {
-  const { html } = renderPage(MemberDetailPage, "/members/:memberId", {
-    data: {
-      member: {
-        ...batch4Member,
-        balances: {
-          savings_kobo: 123456,
-          shares_kobo: 200000,
-          dues_paid_kobo: 0,
-          locked_kobo: 0,
-          available_kobo: 123456,
-          active_loans_count: 1,
+  const { html } = renderPage(
+    MemberDetailPage,
+    "/members/:memberId",
+    {
+      data: {
+        member: {
+          ...batch4Member,
+          balances: {
+            savings_kobo: 123456,
+            shares_kobo: 200000,
+            dues_paid_kobo: 0,
+            locked_kobo: 0,
+            available_kobo: 123456,
+            active_loans_count: 1,
+          },
         },
       },
     },
-  }, "/members/m1");
+    "/members/m1",
+  );
   assert.match(html, /₦1,234\.56/);
   assert.match(html, /Approved/);
 });
