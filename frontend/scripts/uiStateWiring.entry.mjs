@@ -12,6 +12,8 @@ import { PaymentCashPanel } from "../src/pages/PaymentCashPanel";
 import DisbursementsPage from "../src/pages/DisbursementsPage";
 import PayrollPage from "../src/pages/PayrollPage";
 import DividendsPage from "../src/pages/DividendsPage";
+import SharePurchasesPage from "../src/pages/SharePurchasesPage";
+import ShareRegisterPage from "../src/pages/ShareRegisterPage";
 
 const roles = ["officer", "committee", "treasurer", "admin", "auditor"];
 const session = { user_id: "u1", email: "ada@example.test", full_name: "Ada", roles };
@@ -188,4 +190,42 @@ stateTests(
   },
   null,
   "/dividends/r1",
+);
+
+stateTests(
+  "Share purchases",
+  SharePurchasesPage,
+  "/share-purchases",
+  "share-purchases",
+  {
+    loading: /Loading/i,
+    empty: /No share purchases/,
+    error: /Share purchases could not be loaded/,
+  },
+  {
+    members: [],
+    "share-purchases": { items: [], current_unit_price_naira: 100 },
+  },
+);
+
+stateTests(
+  "Share register",
+  ShareRegisterPage,
+  "/share-register",
+  "share-register",
+  {
+    loading: /Loading/i,
+    empty: /No members holding shares/,
+    error: /Share register could not be loaded/,
+  },
+  {
+    "share-register": {
+      items: [],
+      total: 0,
+      total_shares: 0,
+      members_holding_shares: 0,
+      total_value_kobo: 0,
+      current_unit_price_naira: 100,
+    },
+  },
 );
