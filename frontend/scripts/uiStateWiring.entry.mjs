@@ -319,18 +319,28 @@ stateTests(
 );
 
 test("Member detail renders loading text while its fetch is pending", () => {
-  const { html } = renderPage(MemberDetailPage, "/members/:memberId", {
-    data: {},
-    pendingKeys: ["member"],
-  }, "/members/m1");
+  const { html } = renderPage(
+    MemberDetailPage,
+    "/members/:memberId",
+    {
+      data: {},
+      pendingKeys: ["member"],
+    },
+    "/members/m1",
+  );
   assert.match(html, /Loading/i);
 });
 
 test("Member detail renders an error and retry button when the fetch fails", () => {
-  const { html, buttons } = renderPage(MemberDetailPage, "/members/:memberId", {
-    data: {},
-    errorKeys: ["member"],
-  }, "/members/m1");
+  const { html, buttons } = renderPage(
+    MemberDetailPage,
+    "/members/:memberId",
+    {
+      data: {},
+      errorKeys: ["member"],
+    },
+    "/members/m1",
+  );
   assert.match(html, /Member could not be loaded/);
   assert.match(html, /Try again/);
   assert.equal(typeof retryHandler(buttons), "function");
@@ -384,18 +394,28 @@ stateTests(
 );
 
 test("Loan detail renders loading text while its fetch is pending", () => {
-  const { html } = renderPage(LoanDetailPage, "/loans/:applicationId", {
-    data: {},
-    pendingKeys: ["loan-application"],
-  }, "/loans/l1");
+  const { html } = renderPage(
+    LoanDetailPage,
+    "/loans/:applicationId",
+    {
+      data: {},
+      pendingKeys: ["loan-application"],
+    },
+    "/loans/l1",
+  );
   assert.match(html, /Loading/i);
 });
 
 test("Loan detail renders an error and retry button when the fetch fails", () => {
-  const { html, buttons } = renderPage(LoanDetailPage, "/loans/:applicationId", {
-    data: {},
-    errorKeys: ["loan-application"],
-  }, "/loans/l1");
+  const { html, buttons } = renderPage(
+    LoanDetailPage,
+    "/loans/:applicationId",
+    {
+      data: {},
+      errorKeys: ["loan-application"],
+    },
+    "/loans/l1",
+  );
   assert.match(html, /Loan application could not be loaded/);
   assert.match(html, /Try again/);
   assert.equal(typeof retryHandler(buttons), "function");

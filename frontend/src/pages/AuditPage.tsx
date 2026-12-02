@@ -160,9 +160,7 @@ export default function AuditPage() {
       {audit.isError && (
         <ErrorState
           title="Audit events could not be loaded"
-          detail={
-            audit.error instanceof ApiError ? audit.error.message : "Please try again."
-          }
+          detail={audit.error instanceof ApiError ? audit.error.message : "Please try again."}
           retry={() => void audit.refetch()}
         />
       )}

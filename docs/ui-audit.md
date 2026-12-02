@@ -17,6 +17,7 @@
 ## 1. Inventory: Frontend Stack & Architecture
 
 ### Tech Stack
+
 - **Framework:** React 18 + React Router DOM
 - **Styling:** Tailwind CSS v4 with `@theme` CSS variables (self-hosted tokens)
 - **Components:** Radix UI primitives (Dialog, Dropdown, Popover, Tabs, Tooltip)
@@ -27,36 +28,39 @@
 - **Build:** Vite + TypeScript + Prettier
 
 ### Routes (20 pages, from `src/App.tsx`)
-| Path | Page | Auth |
-|------|------|------|
-| `/dashboard` | DashboardPage | Protected |
-| `/members` | MembersPage | Protected |
-| `/members/:memberId` | MemberDetailPage | Protected |
-| `/payments` | PaymentsPage | Protected |
-| `/payments/:paymentId` | PaymentReceiptPage | Protected |
-| `/payments/bank-statements` | BankStatementsPage | Protected |
-| `/withdrawal-requests` | WithdrawalRequestsPage | Protected |
-| `/share-purchases` | SharePurchasesPage | Protected |
-| `/share-register` | ShareRegisterPage | Protected |
-| `/loans` | LoansPage | Protected |
-| `/loans/new` | NewLoanApplicationPage | Protected |
-| `/loans/:applicationId` | LoanDetailPage | Protected |
-| `/disbursements` | DisbursementsPage | Protected |
-| `/disbursements/:disbursementId` | DisbursementDetailPage | Protected |
-| `/payroll` | PayrollPage | PayrollGate (officer/treasurer/admin) |
-| `/payroll/runs/:runId` | PayrollDetailPage | PayrollGate |
-| `/audit` | AuditPage | admin/auditor |
-| `/settings` | CooperativeSettingsPage | admin |
-| `/staff` | StaffPage | admin |
-| `/account` | AccountPage | Protected |
-| `/login` | LoginPage | Public |
-| `/design*` | DesignPage + ResponsiveReview | Dev only |
+
+| Path                             | Page                          | Auth                                  |
+| -------------------------------- | ----------------------------- | ------------------------------------- |
+| `/dashboard`                     | DashboardPage                 | Protected                             |
+| `/members`                       | MembersPage                   | Protected                             |
+| `/members/:memberId`             | MemberDetailPage              | Protected                             |
+| `/payments`                      | PaymentsPage                  | Protected                             |
+| `/payments/:paymentId`           | PaymentReceiptPage            | Protected                             |
+| `/payments/bank-statements`      | BankStatementsPage            | Protected                             |
+| `/withdrawal-requests`           | WithdrawalRequestsPage        | Protected                             |
+| `/share-purchases`               | SharePurchasesPage            | Protected                             |
+| `/share-register`                | ShareRegisterPage             | Protected                             |
+| `/loans`                         | LoansPage                     | Protected                             |
+| `/loans/new`                     | NewLoanApplicationPage        | Protected                             |
+| `/loans/:applicationId`          | LoanDetailPage                | Protected                             |
+| `/disbursements`                 | DisbursementsPage             | Protected                             |
+| `/disbursements/:disbursementId` | DisbursementDetailPage        | Protected                             |
+| `/payroll`                       | PayrollPage                   | PayrollGate (officer/treasurer/admin) |
+| `/payroll/runs/:runId`           | PayrollDetailPage             | PayrollGate                           |
+| `/audit`                         | AuditPage                     | admin/auditor                         |
+| `/settings`                      | CooperativeSettingsPage       | admin                                 |
+| `/staff`                         | StaffPage                     | admin                                 |
+| `/account`                       | AccountPage                   | Protected                             |
+| `/login`                         | LoginPage                     | Public                                |
+| `/design*`                       | DesignPage + ResponsiveReview | Dev only                              |
 
 ### Shared UI Components (`src/ui/`)
+
 - Button.tsx, Badge.tsx, Card.tsx, Field.tsx, Input.tsx, Select.tsx
 - Table.tsx, Avatar.tsx, Overlay.tsx, Feedback.tsx, Timeline.tsx, Format.tsx, PageHeader.tsx
 
 ### Styling Approach
+
 - **Tailwind v4:** Uses `@theme` directive in `index.css` to define CSS custom properties
 - **Tokens:** Matches DESIGN.md exactly (colors, spacing, radii, shadows)
 - **No CSS-in-JS:** All styling via Tailwind utility classes + the theme variables
@@ -67,35 +71,38 @@
 ## 2. Design System as Found
 
 ### Colours (from `src/index.css` @theme block)
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--color-bg` | #f2f2ec | Page background |
-| `--color-surface` | #ffffff | Cards, panels |
-| `--color-border` | #e7e5e0 | Borders |
-| `--color-ink` | #1c1917 | Primary text |
-| `--color-muted` | #6b665e | Secondary text |
-| `--color-primary` | #0e2f2b | Sidebar, CTAs |
-| `--color-primary-hover` | #17433d | Hover state |
-| `--color-primary-soft` | #e5ece9 | Soft backgrounds |
-| `--color-gold` | #e0b04f | Badge pills (dark text only) |
-| `--color-warning` | #b45309 | Warning text |
-| `--color-warning-soft` | #fef3c7 | Warning backgrounds |
-| `--color-danger` | #b42318 | Error text |
-| `--color-danger-soft` | #fee4e2 | Error backgrounds |
-| `--color-success` | #166534 | Success text |
-| `--color-success-soft` | #dcfce7 | Success backgrounds |
-| `--color-info` | #1d4ed8 | Info text |
-| `--color-info-soft` | #dbeafe | Info backgrounds |
+
+| Token                   | Value   | Usage                        |
+| ----------------------- | ------- | ---------------------------- |
+| `--color-bg`            | #f2f2ec | Page background              |
+| `--color-surface`       | #ffffff | Cards, panels                |
+| `--color-border`        | #e7e5e0 | Borders                      |
+| `--color-ink`           | #1c1917 | Primary text                 |
+| `--color-muted`         | #6b665e | Secondary text               |
+| `--color-primary`       | #0e2f2b | Sidebar, CTAs                |
+| `--color-primary-hover` | #17433d | Hover state                  |
+| `--color-primary-soft`  | #e5ece9 | Soft backgrounds             |
+| `--color-gold`          | #e0b04f | Badge pills (dark text only) |
+| `--color-warning`       | #b45309 | Warning text                 |
+| `--color-warning-soft`  | #fef3c7 | Warning backgrounds          |
+| `--color-danger`        | #b42318 | Error text                   |
+| `--color-danger-soft`   | #fee4e2 | Error backgrounds            |
+| `--color-success`       | #166534 | Success text                 |
+| `--color-success-soft`  | #dcfce7 | Success backgrounds          |
+| `--color-info`          | #1d4ed8 | Info text                    |
+| `--color-info-soft`     | #dbeafe | Info backgrounds             |
 
 **Finding:** Matches DESIGN.md exactly — consistent implementation.
 
 ### Typography
+
 - **Sans:** Inter Variable, tabular numerals on
 - **Serif:** Source Serif 4 Variable, 600 weight for page titles
 - **Scale:** 12, 13, 14, 15, 16, 20, 24, 30px (defined in `--text-*` tokens)
 - **Base:** 15px body, 14px on desktop inputs, 16px on mobile (prevents iOS zoom)
 
 ### Spacing & Layout
+
 - **Page padding:** 24px — CONFIRMED (frontend/src/App.tsx:226 uses `p-4 sm:p-6`; DESIGN.md:25)
 - **Grid:** 8px base unit
 - **Card radius:** 12px
@@ -105,15 +112,15 @@
 
 ### Inconsistencies Found
 
-| Issue | Location | Evidence |
-|-------|----------|----------|
-| Multiple button styles | `src/ui/Button.tsx` vs inline in pages | Button.tsx has variant props, but pages also have hardcoded classes |
-| Spacing not aligned to 8px grid | Various pages | CONFIRMED (frontend/src/ui/Card.tsx:11 `p-5` = 20px; frontend/src/ui/Button.tsx:7 `px-3.5` = 14px; DESIGN.md:25) |
-| Mixed icon sizes | `lucide-react` usage | Some 16px, some 20px, not consistent per context |
-| Table responsive behavior | `src/ui/Table.tsx` | Has ResponsiveTable, but not all pages use it |
-| Badge variations | `src/ui/Badge.tsx` | Has status badges, but some pages define inline status styles |
-| Missing empty states | Various list pages | NOT TRUE (shared `EmptyState` used in frontend/src/pages/MembersPage.tsx:131, PaymentsPage.tsx:265, LoansPage.tsx:172, AuditPage.tsx:171) |
-| Date formatting | `src/ui/Format.tsx` | Has Format.Date, but usage inconsistent across pages |
+| Issue                           | Location                               | Evidence                                                                                                                                  |
+| ------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Multiple button styles          | `src/ui/Button.tsx` vs inline in pages | Button.tsx has variant props, but pages also have hardcoded classes                                                                       |
+| Spacing not aligned to 8px grid | Various pages                          | CONFIRMED (frontend/src/ui/Card.tsx:11 `p-5` = 20px; frontend/src/ui/Button.tsx:7 `px-3.5` = 14px; DESIGN.md:25)                          |
+| Mixed icon sizes                | `lucide-react` usage                   | Some 16px, some 20px, not consistent per context                                                                                          |
+| Table responsive behavior       | `src/ui/Table.tsx`                     | Has ResponsiveTable, but not all pages use it                                                                                             |
+| Badge variations                | `src/ui/Badge.tsx`                     | Has status badges, but some pages define inline status styles                                                                             |
+| Missing empty states            | Various list pages                     | NOT TRUE (shared `EmptyState` used in frontend/src/pages/MembersPage.tsx:131, PaymentsPage.tsx:265, LoansPage.tsx:172, AuditPage.tsx:171) |
+| Date formatting                 | `src/ui/Format.tsx`                    | Has Format.Date, but usage inconsistent across pages                                                                                      |
 
 ---
 
@@ -121,17 +128,17 @@
 
 ### Per-Page State Handling (verified)
 
-| Page | Loading | Empty | Error | Success | Money Format | Date Format | Name Display |
-|------|---------|-------|-------|---------|--------------|-------------|--------------|
-| Dashboard | Skeleton? | Message? | Toast? | Badge count | ₦X,XXX.XX | "24 Oct 2026, 14:05 WAT" | Full name |
-| Members | Spinner | "No members" | Error banner | Table | ₦X,XXX.XX | DD MMM YYYY | Per role rules |
-| Payments | Spinner | "No payments" | Toast | Badge | ₦X,XXX.XX | WAT | Full name |
-| Loans | Spinner | "No loans" | Error | Badge | ₦X,XXX.XX | WAT | Full name |
-| Payroll | Spinner | "No runs" | Error | Badge | ₦X,XXX.XX | WAT | Actor label |
-| Disbursements | Spinner | "None" | Error | Badge | ₦X,XXX.XX | WAT | Full name |
-| Settings | Spinner | N/A | Inline | Toast | N/A | WAT | Actor label |
-| Staff | Spinner | "No staff" | Error | Toast | N/A | WAT | "Full Name (email)" |
-| Audit | Spinner | "No events" | Error | N/A | N/A | WAT | "Full Name (email)" |
+| Page          | Loading   | Empty         | Error        | Success     | Money Format | Date Format              | Name Display        |
+| ------------- | --------- | ------------- | ------------ | ----------- | ------------ | ------------------------ | ------------------- |
+| Dashboard     | Skeleton? | Message?      | Toast?       | Badge count | ₦X,XXX.XX    | "24 Oct 2026, 14:05 WAT" | Full name           |
+| Members       | Spinner   | "No members"  | Error banner | Table       | ₦X,XXX.XX    | DD MMM YYYY              | Per role rules      |
+| Payments      | Spinner   | "No payments" | Toast        | Badge       | ₦X,XXX.XX    | WAT                      | Full name           |
+| Loans         | Spinner   | "No loans"    | Error        | Badge       | ₦X,XXX.XX    | WAT                      | Full name           |
+| Payroll       | Spinner   | "No runs"     | Error        | Badge       | ₦X,XXX.XX    | WAT                      | Actor label         |
+| Disbursements | Spinner   | "None"        | Error        | Badge       | ₦X,XXX.XX    | WAT                      | Full name           |
+| Settings      | Spinner   | N/A           | Inline       | Toast       | N/A          | WAT                      | Actor label         |
+| Staff         | Spinner   | "No staff"    | Error        | Toast       | N/A          | WAT                      | "Full Name (email)" |
+| Audit         | Spinner   | "No events"   | Error        | N/A         | N/A          | WAT                      | "Full Name (email)" |
 
 ### Findings
 
@@ -140,6 +147,7 @@
 **Date Display:** DESIGN.md specifies `"24 Oct 2026, 14:05 WAT"`. NOT TRUE: frontend/src/ui/Format.tsx:15-19 strips the comma before appending WAT.
 
 **Name Rules (per docs/decisions.md):**
+
 - Staff/audit/role-changes: `Full Name (email)` or email fallback
 - Disbursement/payroll actor labels: full name only, `Unnamed user` for existing unnamed user, `Unknown user` when absent
 - Member displays: role-dependent (committee sees only name; treasurer sees name + balances; etc.)
@@ -150,6 +158,7 @@
 ## 4. Responsive & Accessibility Findings
 
 ### Already Implemented (Good)
+
 - ✅ Visible 2px focus ring in primary color (`*:focus-visible` in index.css)
 - ✅ 44px min touch targets on mobile (`@media (max-width: 639px)`)
 - ✅ 16px font-size on mobile inputs (prevents iOS zoom)
@@ -160,21 +169,22 @@
 
 ### Findings (verified)
 
-| Issue | Risk | Verification Method |
-|-------|------|---------------------|
-| Wide tables on mobile | HIGH | Test each table page at 320px |
-| Focus visible on all interactive elements | MEDIUM | Audit all buttons/links |
-| ARIA labels on icon-only buttons | MEDIUM | UNCLEAR (labelled at frontend/src/ui/Overlay.tsx:39, but icon buttons across pages were not exhaustively checked) |
-| Color contrast (WCAG AA) | HIGH | Run contrast audit |
-| Keyboard tab order | MEDIUM | Manual test or audit script |
-| Form error messages linked to inputs | MEDIUM | CONFIRMED (frontend/src/ui/Field.tsx:20-25 sets aria-invalid/aria-describedby; :37 adds role="alert") |
-| Screen reader table navigation | MEDIUM | CONFIRMED (frontend/src/ui/Table.tsx:39-70 uses table/thead/th/tbody; :80-92 uses dl for phone cards) |
+| Issue                                     | Risk   | Verification Method                                                                                               |
+| ----------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Wide tables on mobile                     | HIGH   | Test each table page at 320px                                                                                     |
+| Focus visible on all interactive elements | MEDIUM | Audit all buttons/links                                                                                           |
+| ARIA labels on icon-only buttons          | MEDIUM | UNCLEAR (labelled at frontend/src/ui/Overlay.tsx:39, but icon buttons across pages were not exhaustively checked) |
+| Color contrast (WCAG AA)                  | HIGH   | Run contrast audit                                                                                                |
+| Keyboard tab order                        | MEDIUM | Manual test or audit script                                                                                       |
+| Form error messages linked to inputs      | MEDIUM | CONFIRMED (frontend/src/ui/Field.tsx:20-25 sets aria-invalid/aria-describedby; :37 adds role="alert")             |
+| Screen reader table navigation            | MEDIUM | CONFIRMED (frontend/src/ui/Table.tsx:39-70 uses table/thead/th/tbody; :80-92 uses dl for phone cards)             |
 
 ---
 
 ## 5. Risk Register: Behaviors NOT to Break
 
 ### Role-Gated Actions (from docs/decisions.md)
+
 - **Treasurer:** Disbursement prepare/record, withdrawal approve, payment confirm, payroll post/sign-off (when admin), cash deposit confirm
 - **Officer:** Record payments, create loans, import payroll, submit disbursements
 - **Admin:** Authorize disbursements, confirm paid, sign-off payroll, staff management, settings approval
@@ -182,32 +192,38 @@
 - **Auditor:** Read-only on all financial data, read audit logs
 
 ### Maker-Checker Rules (Critical)
+
 - Requester cannot approve/reject their own request
 - A different authorizer must confirm (button disabled with reason)
 - Cash deposit: different treasurer from every receipt recorder in batch
 - Disbursement: preparer ≠ authorizer, authorizer ≠ paid confirmer
 
 ### Name Display Rules (Critical)
+
 - Audit/role-change views: `Full Name (email)` for authorized readers, email fallback
 - Disbursement/payroll labels: full name only, `Unnamed user` (existing no-name), `Unknown user` (absent)
 - Member detail: role-dependent fields (treasurer gets balances, committee gets name only)
 
 ### API Contracts (from openapi-fetch)
+
 - All endpoints typed via `.d.mts` files
 - `.mjs` files contain runtime logic
 - **Convention MUST be preserved:** `.mjs` + `.d.mts` pair for each feature
 
 ### Notification Badges
+
 - Menu badges count entity IDs from shared eligibility rules
 - Badge count = union of eligible actions for user's role(s)
 - Self-actions excluded from counts
 - Pages: dashboard, loans (committee), payroll (treasurer/admin), disbursements, staff (admin role approvals)
 
 ### Frontend Tests Protecting These Behaviors
+
 - `npm run test:roles` — 113 tests covering role-based access and visibility
 - Individual `.test.mjs` files: accountNavigation, bankStatementsUpload, cooperativeSettings, dashboardPolicy, disbursementTimeline, loanSnapshotPresentation, memberActionForm, navigation, passwordNotice, paymentForm, paymentNoConfirmer, payrollPolicy, settingsReview, sharePurchasePolicy, shareRegister
 
 **CRITICAL:** Any redesign must pass:
+
 ```bash
 cd frontend && npm run typecheck && npm run build && npm run test:roles && node --test
 ```
@@ -234,10 +250,12 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 ## 7. Implementation Plan
 
 ### Batch 1: Tokens & Base Components
+
 **Files:** `src/index.css`, `src/ui/*.tsx`  
 **Risk:** LOW — foundational, widely used  
 **Tests:** `npm run typecheck`, `npm run build`  
 **Checklist:**
+
 - [x] DONE — verified @theme tokens in frontend/src/index.css:6-35; border value differs from DESIGN.md:15 and was left unchanged
 - [x] DONE — Button variants tokenized (hover colour + 4px grid spacing) in frontend/src/ui/Button.tsx
 - [x] DONE — Badge status variants are token-based; count pills belong to navigation (later batch)
@@ -246,20 +264,24 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 - [ ] Audit loading skeletons on all async pages
 
 ### Batch 2: Navigation & Layout Shell
+
 **Files:** `src/App.tsx`, `src/navigation.js`, sidebar components  
 **Risk:** MEDIUM — affects all authenticated pages  
 **Tests:** `npm run test:roles`, navigation tests  
 **Checklist:**
+
 - [x] DONE — CONFIRMED: 240px sidebar grid and drawer below lg; shell surfaces now use bg-bg/bg-primary tokens (frontend/src/App.tsx:180,191,212)
 - [x] DONE — CONFIRMED: breadcrumb, serif title and action slot at frontend/src/ui/PageHeader.tsx:9-22 (no change needed)
 - [x] DONE — CONFIRMED: role-gated badge counts at frontend/src/navigation.js:75-120; badge colours now use gold/primary/ring-bg (frontend/src/App.tsx:153,204)
 - [x] DONE — CONFIRMED: modal Radix Dialog drawer, labelled close and skip link with focusable main (frontend/src/App.tsx:181-229)
 
 ### Batch 3: Shared States (Loading, Empty, Error, Success)
+
 **Files:** `src/ui/Feedback.tsx`, page components  
 **Risk:** MEDIUM — affects user perception of robustness  
 **Tests:** visual verification, manual testing  
 **Checklist:**
+
 - [x] DONE — CONFIRMED: shared Skeleton plus ListSkeleton geometry at frontend/src/ui/Feedback.tsx:4-27, adopted by Payments and Payroll list pages
 - [x] DONE — CONFIRMED: icon, message and optional CTA at frontend/src/ui/Feedback.tsx:34-47 (no change needed)
 - [x] DONE — CONFIRMED: shared non-blocking ErrorState with Try again at frontend/src/ui/Feedback.tsx:49-71; Dashboard uses it for both its page error and its action-count section
@@ -268,10 +290,12 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 - [x] DONE — CONFIRMED: `truncate` in frontend/src/App.tsx:260-261, no `line-clamp` usage (audit only, no change needed)
 
 ### Batch 4: Members & Loans (Highest Traffic)
+
 **Files:** `MembersPage.tsx`, `MemberDetailPage.tsx`, `LoansPage.tsx`, `LoanDetailPage.tsx`  
 **Risk:** MEDIUM-HIGH — core business data, role-dependent fields  
 **Tests:** `npm run test:roles`, member/loan .mjs tests  
 **Checklist:**
+
 - [ ] Verify role-dependent field display
 - [ ] Verify name fallback: "Unnamed user", "Unknown user"
 - [ ] Verify money format: ₦X,XXX.XX
@@ -280,10 +304,12 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 - [ ] Audit timeline component on loan detail
 
 ### Batch 5: Payments & Disbursements (Maker-Checker)
+
 **Files:** `PaymentsPage.tsx`, `PaymentRecordForm.tsx`, `DisbursementsPage.tsx`, `DisbursementDetailPage.tsx`  
 **Risk:** HIGH — financial transactions, separation of duties  
 **Tests:** `npm run test:roles`, payment/disbursement tests  
 **Checklist:**
+
 - [ ] Verify disabled buttons show reason ("A different authorizer must approve")
 - [ ] Verify bank statement import flow
 - [ ] Verify cash deposit: different treasurer from all recorders
@@ -291,20 +317,24 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 - [ ] Audit action eligibility badge counts
 
 ### Batch 6: Payroll (Complex Workflow)
+
 **Files:** `PayrollPage.tsx`, `PayrollDetailPage.tsx`  
 **Risk:** HIGH — payroll upload, matching, sign-off  
 **Tests:** `npm run test:roles`, payroll tests  
 **Checklist:**
+
 - [ ] Verify upload → dry-run → import → post → sign-off stepper
 - [ ] Verify exception resolution flow
 - [ ] Verify sign-off: different from poster
 - [ ] Audit actor label: full name only, "Unnamed user", "Unknown user"
 
 ### Batch 7: Settings, Staff, Audit (Admin Only)
+
 **Files:** `CooperativeSettingsPage.tsx`, `StaffPage.tsx`, `AuditPage.tsx`  
 **Risk:** MEDIUM — admin functions  
 **Tests:** `npm run test:roles`, settings/staff tests  
 **Checklist:**
+
 - [ ] Verify admin-only access
 - [ ] Verify settings approval workflow
 - [ ] Verify staff role management
@@ -312,10 +342,12 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 - [ ] Verify name format: "Full Name (email)"
 
 ### Batch 8: Polish & Accessibility Pass
+
 **Files:** All pages, components  
 **Risk:** LOW — refinement  
 **Tests:** `npm run test:roles`, contrast audit, keyboard test  
 **Checklist:**
+
 - [ ] Run contrast audit (WCAG AA)
 - [ ] Verify all interactive elements have focus-visible
 - [ ] Audit touch targets (44px mobile)

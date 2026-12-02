@@ -183,11 +183,12 @@ function DividendRunList({ roles }: { roles: string[] }) {
                 }}
               >
                 <option value="">— choose a period —</option>
-                {frequency && availablePeriods.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
+                {frequency &&
+                  availablePeriods.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.label}
+                    </option>
+                  ))}
               </select>
             </label>
             <label className="text-sm">

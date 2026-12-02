@@ -182,10 +182,7 @@ export function PaymentRecordForm({ roles }: { roles: string[] }) {
                 placeholder="Search members"
               />
             </Field>
-            <Field
-              label="Member"
-              helper={members.isPending ? "Loading members…" : undefined}
-            >
+            <Field label="Member" helper={members.isPending ? "Loading members…" : undefined}>
               <Select
                 value={draft.memberId}
                 disabled={members.isPending || members.isError}

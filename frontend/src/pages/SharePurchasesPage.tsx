@@ -144,7 +144,9 @@ export default function SharePurchasesPage() {
                 <div className="mt-2">
                   <ErrorState
                     title="Members could not be loaded"
-                    detail={members.error instanceof Error ? members.error.message : "Please try again."}
+                    detail={
+                      members.error instanceof Error ? members.error.message : "Please try again."
+                    }
                     retry={() => void members.refetch()}
                   />
                 </div>
@@ -180,7 +182,9 @@ export default function SharePurchasesPage() {
                 <div className="mt-2">
                   <ErrorState
                     title="Savings could not be loaded"
-                    detail={savings.error instanceof Error ? savings.error.message : "Please try again."}
+                    detail={
+                      savings.error instanceof Error ? savings.error.message : "Please try again."
+                    }
                     retry={() => void savings.refetch()}
                   />
                 </div>
