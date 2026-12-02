@@ -23,14 +23,14 @@ Scope: every page and tab component that loads data through `useQuery`. "Shared"
 | Bank statements | `session`, `lines` `getBankStatementLines` | yes (`Skeleton`) | yes | yes — shared `ErrorState` for session and lines |
 | Audit | `session`, `audit` `getAuditEvents`, `verification` `verifyAuditChain` | yes (`Skeleton`) | yes | no — local `ErrorState` wrapper |
 | Staff (staff tab + role proposals tab) | `session`, `staff` `getStaff`, `summary`, `proposals` | yes (`Skeleton`) | yes | no — local `PageError` wrapper |
-| Settings tabs (policy, products, history, proposals) | `session`, `policyQuery`, `effectivePolicy`, `settingsLoanProducts`, `summary` | partial (`Skeleton`) | partial | no — silent `data ?? []` fallbacks |
+| Settings tabs (policy, products, history, proposals) | `session`, `policyQuery`, `effectivePolicy`, `settingsLoanProducts`, `summary` | yes (`Skeleton`) | yes | yes — shared `ErrorState` for session, policy, history, products, summary and proposals |
 | Account sections (profile, sessions, Telegram) | `profile`, `sessions`, `telegram` | no (plain text or inline) | no | no — inline text + Retry buttons |
 | Member detail tabs (overview, statement, loans, activity) | `member`, `member-tab`, `member-withdrawals` | yes (`Skeleton`) | yes | no — local `MemberError` and tab-level error props |
 | Withdrawal requests | `session`, `summary`, `requests` | yes (`Skeleton`) | yes | no — inline error paragraph |
 | Notifications | `telegram` `/me/telegram` | no | no | no — inline text |
 
-Wired in this change (with real-page render tests): Members, Loans list, New loan application, Payments inbox, Payments cash panel, Disbursements list, Payroll list, Dividends list and run detail, Share purchases, Share register, Bank statements. Payment receipt is wired but not yet render-tested.
+Wired in this change (with real-page render tests): Members, Loans list, New loan application, Payments inbox, Payments cash panel, Disbursements list, Payroll list, Dividends list and run detail, Share purchases, Share register, Bank statements, Settings tabs. Payment receipt is wired but not yet render-tested.
 
-Remaining gaps: shared error-with-retry in Loan detail, Payment record form, Disbursement detail, Payroll detail, Audit, Staff, Settings tabs, Account sections, Member detail tabs, Withdrawal requests and Notifications; loading/empty text in Account, Notifications, Settings and form sections; removal of silent `?? []` fallbacks on query errors.
+Remaining gaps: shared error-with-retry in Loan detail, Payment record form, Disbursement detail, Payroll detail, Audit, Staff, Account sections, Member detail tabs, Withdrawal requests and Notifications; loading/empty text in Account, Notifications and form sections; removal of silent `?? []` fallbacks on query errors.
 
 Test harness: `scripts/build-state-tests.cjs` bundles `scripts/uiStateWiring.entry.mjs` with a query stand-in and a button handler recorder (installed `esbuild`, no new packages). Run `node scripts/build-state-tests.cjs && node --test src/uiStateWiring.generated.cjs`.

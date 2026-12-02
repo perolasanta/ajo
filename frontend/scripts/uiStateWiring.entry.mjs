@@ -15,6 +15,17 @@ import DividendsPage from "../src/pages/DividendsPage";
 import SharePurchasesPage from "../src/pages/SharePurchasesPage";
 import ShareRegisterPage from "../src/pages/ShareRegisterPage";
 import BankStatementsPage from "../src/pages/BankStatementsPage";
+import CooperativeSettingsPage from "../src/pages/CooperativeSettingsPage";
+
+if (!globalThis.window) {
+  globalThis.window = {
+    location: { search: "" },
+    confirm: () => true,
+    prompt: () => null,
+    setTimeout,
+    clearTimeout,
+  };
+}
 
 const roles = ["officer", "committee", "treasurer", "admin", "auditor"];
 const session = { user_id: "u1", email: "ada@example.test", full_name: "Ada", roles };
@@ -242,4 +253,17 @@ stateTests(
     error: /Statement lines could not be loaded/,
   },
   { "bank-statement-lines": { items: [], total: 0 } },
+);
+
+stateTests(
+  "Settings",
+  CooperativeSettingsPage,
+  "/settings",
+  "policy-versions",
+  {
+    loading: /Loading/i,
+    empty: /No policy history/,
+    error: /Policy history could not be loaded/,
+  },
+  { "policy-versions": [], "settings-loan-products": [] },
 );
