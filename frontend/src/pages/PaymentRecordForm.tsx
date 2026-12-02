@@ -16,6 +16,7 @@ import { completeAttempt, createAttemptKeyState, getAttemptKey } from "../member
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Field } from "../ui/Field";
+import { ErrorState } from "../ui/Feedback";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 
@@ -183,7 +184,6 @@ export function PaymentRecordForm({ roles }: { roles: string[] }) {
             </Field>
             <Field
               label="Member"
-              error={members.isError ? "Members could not be loaded." : undefined}
               helper={members.isPending ? "Loading members…" : undefined}
             >
               <Select
@@ -210,12 +210,16 @@ export function PaymentRecordForm({ roles }: { roles: string[] }) {
             </Field>
           </div>
           {members.isError && (
-            <div className="flex items-center gap-2 text-sm text-danger" role="alert">
-              <span>{errorMessage(members.error)}</span>
-              <Button type="button" variant="secondary" onClick={() => void members.refetch()}>
-                Retry
-              </Button>
-            </div>
+            <ErrorState
+              title="Members could not be loaded"
+              detail={errorMessage(members.error)}
+              retry={() => void members.refetch()}
+            />
+          )}
+          {!members.isPending && !members.isError && members.data?.length === 0 && (
+            <p className="text-sm text-muted" role="status">
+              No members found.
+            </p>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Channel">
@@ -247,7 +251,6 @@ export function PaymentRecordForm({ roles }: { roles: string[] }) {
           {draft.purpose === "loan_repayment" && (
             <Field
               label="Loan"
-              error={loans.isError ? "This member's loans could not be loaded." : undefined}
               helper={
                 !draft.memberId
                   ? "Choose a member first."
@@ -295,9 +298,11 @@ export function PaymentRecordForm({ roles }: { roles: string[] }) {
             </p>
           )}
           {draft.purpose === "loan_repayment" && loans.isError && (
-            <Button type="button" variant="secondary" onClick={() => void loans.refetch()}>
-              Retry loading loans
-            </Button>
+            <ErrorState
+              title="This member's loans could not be loaded"
+              detail={errorMessage(loans.error)}
+              retry={() => void loans.refetch()}
+            />
           )}
           {draft.purpose === "loan_repayment" && manualException && (
             <Field label="Reason for manual repayment">

@@ -5,7 +5,7 @@ import { ApiError, decideLoanApplication, getLoanApplication, getMember } from "
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { EmptyState, Skeleton } from "../ui/Feedback";
+import { ErrorState, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
@@ -29,13 +29,24 @@ export default function LoanDetailPage() {
   if (detail.isPending) return <DetailSkeleton />;
   if (detail.isError || !detail.data)
     return (
-      <EmptyState
+      <ErrorState
         title="Loan application could not be loaded"
         detail={detail.error instanceof ApiError ? detail.error.message : "Please try again."}
-        action={<Button onClick={() => void detail.refetch()}>Try again</Button>}
+        retry={() => void detail.refetch()}
       />
     );
-  return <LoanDetail detail={detail.data} roles={session.data?.roles ?? []} />;
+  return (
+    <>
+      {session.isError && (
+        <ErrorState
+          title="Your session could not be loaded"
+          detail="Please try again."
+          retry={() => void session.refetch()}
+        />
+      )}
+      <LoanDetail detail={detail.data} roles={session.data?.roles ?? []} />
+    </>
+  );
 }
 
 function LoanDetail({ detail, roles }: { detail: LoanApplicationDetail; roles: string[] }) {
@@ -87,6 +98,15 @@ function LoanDetail({ detail, roles }: { detail: LoanApplicationDetail; roles: s
       <p className="-mt-4 mb-6 text-sm text-muted">
         {detail.member_no} · {detail.product_name}
       </p>
+      {beneficiary.isError && (
+        <div className="mb-5">
+          <ErrorState
+            title="Beneficiary could not be loaded"
+            detail="The beneficiary details in the application snapshot may be incomplete."
+            retry={() => void beneficiary.refetch()}
+          />
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
         <div className="space-y-5">
           <Card>

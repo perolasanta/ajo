@@ -263,6 +263,7 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 - [x] DONE — CONFIRMED: shared Skeleton plus ListSkeleton geometry at frontend/src/ui/Feedback.tsx:4-27, adopted by Payments and Payroll list pages
 - [x] DONE — CONFIRMED: icon, message and optional CTA at frontend/src/ui/Feedback.tsx:34-47 (no change needed)
 - [x] DONE — CONFIRMED: shared non-blocking ErrorState with Try again at frontend/src/ui/Feedback.tsx:49-71; Dashboard uses it for both its page error and its action-count section
+- [x] DONE — CONFIRMED: shared loading, empty and error-with-retry states wired into Dividends, Share purchases/register, Bank statements, Settings, Audit, Staff, Member detail, Withdrawal requests, Account, Notifications, Loan detail and Payment record form, with real-page render tests in frontend/src/uiStateWiring.generated.cjs
 - [x] DONE — NOT TRUE: Toast is dev-only (frontend/src/pages/DesignPage.tsx:206); no implementation, outside confirmed scope
 - [x] DONE — CONFIRMED: `truncate` in frontend/src/App.tsx:260-261, no `line-clamp` usage (audit only, no change needed)
 

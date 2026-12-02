@@ -8,11 +8,11 @@ Scope: every page and tab component that loads data through `useQuery`. "Shared"
 | Members | `members` `getMembers` | yes (`MemberSkeleton`) | yes | yes — shared `ErrorState` |
 | Loans list | `session`, `summary`, `loans` `getLoanApplications` | yes | yes | yes — shared `ErrorState` |
 | New loan application (Loans tab) | `members` `getMembers`, `products` `getLoanProducts`, `member` `getMember` | yes (`ListSkeleton`) | yes | yes — shared `ErrorState` for members and products |
-| Loan detail | `detail` `getLoanApplication`, `session`, `beneficiary` `getMember` | yes (`Skeleton`) | yes | no — inline empty/error returns |
+| Loan detail | `detail` `getLoanApplication`, `session`, `beneficiary` `getMember` | yes (`Skeleton`) | yes | yes — shared `ErrorState` for detail, session and beneficiary |
 | Payments inbox (list + needed tab) | `session`, `summary`, `payments` `getPayments` | yes (`ListSkeleton`) | yes | yes — shared `ErrorState` for session and payments |
 | Payments cash tab / `PaymentCashPanel` | `receipts` `getCashAwaitingDeposit`, `summary` `getCashOnHandSummary` | yes (`Skeleton`) | yes | yes — shared `ErrorState` for both queries |
 | Payment receipt | `session`, `payment` `getPayment` | yes (`Skeleton`) | yes | yes — shared `ErrorState` with Retry for both queries |
-| Payment record form | `members` `getMembers`, `loans` `getMemberLoans` | no (controls disabled) | no | no — inline alerts, manual retry link |
+| Payment record form | `members` `getMembers`, `loans` `getMemberLoans` | yes (text/disabled) | yes | yes — shared `ErrorState` for members and loans |
 | Disbursements list | `session`, `readyLoans`, `summary`, `disbursements` | yes (`Skeleton`) | yes | yes — shared `ErrorState` |
 | Disbursement detail | `session`, `detail` `getDisbursement` | yes (`Skeleton`) | yes | no — local `DetailError` (remaining) |
 | Payroll list | `session`, `profiles`, `summary`, `runs` | yes (`ListSkeleton`) | yes | yes — shared `ErrorState` for runs |
@@ -29,8 +29,8 @@ Scope: every page and tab component that loads data through `useQuery`. "Shared"
 | Withdrawal requests | `session`, `summary`, `requests` | yes (`Skeleton`) | yes | yes — shared `ErrorState` for requests and summary |
 | Notifications | `telegram` `/me/telegram` | yes (`Skeleton`/text) | yes | yes — shared `ErrorState` |
 
-Wired in this change (with real-page render tests): Members, Loans list, New loan application, Payments inbox, Payments cash panel, Disbursements list, Payroll list, Dividends list and run detail, Share purchases, Share register, Bank statements, Settings tabs, Audit, Staff, Member detail tabs, Withdrawal requests, Account, Notifications. Payment receipt is wired but not yet render-tested.
+Wired in this change (with real-page render tests): Members, Loans list, New loan application, Payments inbox, Payments cash panel, Disbursements list, Payroll list, Dividends list and run detail, Share purchases, Share register, Bank statements, Settings tabs, Audit, Staff, Member detail tabs, Withdrawal requests, Account, Notifications, Loan detail, Payment record form. Payment receipt is wired but not yet render-tested.
 
-Remaining gaps: shared error-with-retry in Loan detail, Payment record form, Disbursement detail and Payroll detail; removal of silent `?? []` fallbacks on query errors.
+Remaining gaps: shared error-with-retry in Disbursement detail and Payroll detail; removal of silent `?? []` fallbacks on query errors.
 
 Test harness: `scripts/build-state-tests.cjs` bundles `scripts/uiStateWiring.entry.mjs` with a query stand-in and a button handler recorder (installed `esbuild`, no new packages). Run `node scripts/build-state-tests.cjs && node --test src/uiStateWiring.generated.cjs`.

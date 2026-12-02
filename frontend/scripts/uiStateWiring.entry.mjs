@@ -22,6 +22,8 @@ import MemberDetailPage from "../src/pages/MemberDetailPage";
 import WithdrawalRequestsPage from "../src/pages/WithdrawalRequestsPage";
 import AccountPage from "../src/pages/AccountPage";
 import NotificationsPage from "../src/pages/NotificationsPage";
+import LoanDetailPage from "../src/pages/LoanDetailPage";
+import { PaymentRecordForm } from "../src/pages/PaymentRecordForm";
 
 if (!globalThis.window) {
   globalThis.window = {
@@ -366,3 +368,42 @@ stateTests(
   },
   { "telegram-link": { linked: false } },
 );
+
+stateTests(
+  "Payment record form",
+  null,
+  "/payments",
+  "payment-members",
+  {
+    loading: /Loading members/,
+    empty: /No members found/,
+    error: /Members could not be loaded/,
+  },
+  { "payment-members": [] },
+  React.createElement(PaymentRecordForm, { roles: ["officer", "treasurer"] }),
+);
+
+test("Loan detail renders loading text while its fetch is pending", () => {
+  const { html } = renderPage(LoanDetailPage, "/loans/:applicationId", {
+    data: {},
+    pendingKeys: ["loan-application"],
+  }, "/loans/l1");
+  assert.match(html, /Loading/i);
+});
+
+test("Loan detail renders an error and retry button when the fetch fails", () => {
+  const { html, buttons } = renderPage(LoanDetailPage, "/loans/:applicationId", {
+    data: {},
+    errorKeys: ["loan-application"],
+  }, "/loans/l1");
+  assert.match(html, /Loan application could not be loaded/);
+  assert.match(html, /Try again/);
+  assert.equal(typeof retryHandler(buttons), "function");
+});
+
+test("Loan detail retry calls the same fetch again", () => {
+  const state = { data: {}, errorKeys: ["loan-application"], refetches: 0 };
+  const { buttons } = renderPage(LoanDetailPage, "/loans/:applicationId", state, "/loans/l1");
+  retryHandler(buttons)();
+  assert.equal(state.refetches, 1);
+});
