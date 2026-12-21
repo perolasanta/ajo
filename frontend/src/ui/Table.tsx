@@ -17,11 +17,15 @@ export function ResponsiveTable<Row>({
   data,
   columns,
   getRowKey,
+  getRowId,
+  rowClassName,
   dense = false,
 }: {
   data: Row[];
   columns: ResponsiveColumn<Row>[];
   getRowKey: (row: Row) => string;
+  getRowId?: (row: Row) => string;
+  rowClassName?: (row: Row) => string;
   dense?: boolean;
 }) {
   const visible = columns.filter((column) => column.role !== "hidden");
@@ -51,7 +55,11 @@ export function ResponsiveTable<Row>({
           </thead>
           <tbody>
             {data.map((row) => (
-              <tr key={getRowKey(row)} className="relative hover:bg-[#F7F7F1]">
+              <tr
+                key={getRowKey(row)}
+                id={getRowId?.(row)}
+                className={cn("relative hover:bg-[#F7F7F1]", rowClassName?.(row))}
+              >
                 {visible.map((column) => (
                   <td
                     key={column.key}
@@ -69,8 +77,10 @@ export function ResponsiveTable<Row>({
         {data.map((row) => (
           <article
             key={getRowKey(row)}
+            id={getRowId?.(row)}
             className={cn(
               "relative rounded-card border border-border bg-surface p-4 shadow-card hover:bg-[#F7F7F1]",
+              rowClassName?.(row),
             )}
           >
             <div className="flex min-w-0 items-start justify-between gap-3">

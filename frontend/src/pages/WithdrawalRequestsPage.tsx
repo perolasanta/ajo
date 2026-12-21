@@ -8,6 +8,7 @@ import { Card } from "../ui/Card";
 import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
+import { ResponsiveTable } from "../ui/Table";
 import { formatNaira } from "../lib";
 
 type Session = { user_id: string; roles: string[] };
@@ -155,83 +156,92 @@ export default function WithdrawalRequestsPage() {
       )}
       {requests.data && requests.data.items.length > 0 && (
         <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="p-3">Member</th>
-                  <th className="p-3">Amount</th>
-                  <th className="p-3">Requester</th>
-                  <th className="p-3">Requested</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.data.items.map((item) => {
-                  const isRequester = item.requested_by === session.data?.user_id;
-                  return (
-                    <tr
-                      key={item.id}
-                      id={`withdrawal-${item.id}`}
-                      className={`border-b border-border ${focusedId === item.id ? "bg-amber-50 ring-2 ring-inset ring-primary/30" : mine === "needed" ? "bg-amber-50/60" : ""}`}
+          <ResponsiveTable
+            data={requests.data.items}
+            getRowKey={(item) => item.id}
+            getRowId={(item) => `withdrawal-${item.id}`}
+            rowClassName={(item) =>
+              focusedId === item.id
+                ? "bg-warning-soft ring-2 ring-inset ring-primary/30"
+                : mine === "needed"
+                  ? "bg-warning-soft/60"
+                  : ""
+            }
+            columns={[
+              {
+                key: "member",
+                header: "Member",
+                role: "title",
+                render: (item) => (
+                  <div className="min-w-0">
+                    <Link
+                      className="font-medium text-primary underline"
+                      to={`/members/${item.member_id}?withdrawal_request=${item.id}`}
                     >
-                      <td className="p-3">
-                        <Link
-                          className="font-medium text-primary underline"
-                          to={`/members/${item.member_id}?withdrawal_request=${item.id}`}
-                        >
-                          {item.member_name}
-                          <span className="block text-xs text-muted">{item.member_no}</span>
-                        </Link>
-                      </td>
-                      <td className="p-3">
-                        <Money kobo={item.amount_kobo} />
-                      </td>
-                      <td className="p-3">{item.requester_name}</td>
-                      <td className="p-3">
-                        <DateTime value={item.requested_at} />
-                      </td>
-                      <td className="p-3">
-                        <Badge status={item.status} />
-                      </td>
-                      <td className="p-3">
-                        {item.status !== "pending" ? (
-                          item.rejection_reason ? (
-                            `Rejected: ${item.rejection_reason}`
-                          ) : (
-                            "—"
-                          )
-                        ) : isRequester ? (
-                          "You requested this; another treasurer must approve"
-                        ) : !treasurer ? (
-                          "Treasurer approval required"
-                        ) : (
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              disabled={action.isPending}
-                              onClick={() => resolve(item, "approve")}
-                            >
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={action.isPending}
-                              onClick={() => resolve(item, "reject")}
-                            >
-                              Reject
-                            </Button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
+                      {item.member_name}
+                      <span className="block text-xs text-muted">{item.member_no}</span>
+                    </Link>
+                  </div>
+                ),
+              },
+              {
+                key: "amount",
+                header: "Amount",
+                role: "meta",
+                numeric: true,
+                render: (item) => <Money kobo={item.amount_kobo} />,
+              },
+              {
+                key: "requester",
+                header: "Requester",
+                role: "meta",
+                render: (item) => item.requester_name,
+              },
+              {
+                key: "requested",
+                header: "Requested",
+                role: "meta",
+                render: (item) => <DateTime value={item.requested_at} />,
+              },
+              {
+                key: "status",
+                header: "Status",
+                role: "badge",
+                render: (item) => <Badge status={item.status} />,
+              },
+              {
+                key: "action",
+                header: "Action",
+                role: "meta",
+                render: (item) => {
+                  const isRequester = item.requested_by === session.data?.user_id;
+                  if (item.status !== "pending")
+                    return item.rejection_reason ? `Rejected: ${item.rejection_reason}` : "—";
+                  if (isRequester) return "You requested this; another treasurer must approve";
+                  if (!treasurer) return "Treasurer approval required";
+                  return (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        disabled={action.isPending}
+                        onClick={() => resolve(item, "approve")}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={action.isPending}
+                        onClick={() => resolve(item, "reject")}
+                      >
+                        Reject
+                      </Button>
+                    </div>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+            ]}
+          />
           <div className="flex items-center justify-between gap-3 p-3 text-xs text-muted">
             <span>
               {requests.data.total} requests · Page {page} of{" "}
