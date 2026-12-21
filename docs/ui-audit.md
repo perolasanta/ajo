@@ -310,11 +310,12 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Tests:** `npm run test:roles`, payment/disbursement tests  
 **Checklist:**
 
-- [ ] Verify disabled buttons show reason ("A different authorizer must approve")
-- [ ] Verify bank statement import flow
-- [ ] Verify cash deposit: different treasurer from all recorders
-- [ ] Verify disbursement stepper: prepare → authorize → record → confirm
-- [ ] Audit action eligibility badge counts
+- [x] DONE — CONFIRMED: `PaymentDecisionActions.tsx:83-90` disables Confirm for the recorder and explains "You recorded this; another person must confirm."; `DisbursementDetailPage.tsx:185-187` hides authorize for the preparer and explains it. The quoted wording is only a design-preview sample (`DesignPage.tsx:201`).
+- [x] DONE — CONFIRMED: `BankStatementsPage.tsx:254-327` implements upload → column mapping → server preview → import of evidence-only rows; imports never post to the ledger (`:255`). Statement-line status now uses the shared badge.
+- [x] DONE — CONFIRMED: `PaymentCashPanel.tsx:53-57,209-225` refuses to select any receipt recorded by the current treasurer and shows the reason on that receipt; the list now uses `ResponsiveTable`.
+- [x] DONE — CONFIRMED: `DisbursementDetailPage.tsx:339` renders `eventsForDisbursement`; `disbursementTimeline.js:21-39` shows Prepared → Authorized → Transfer recorded → Paid confirmed (plus failed and reversed).
+- [x] DONE — CONFIRMED: `navigation.js:75-120` counts payments, disbursement and withdrawal eligibility; `navigation.test.mjs:141-147,273-290` asserts the counts and role unions.
+- [x] DONE — CONFIRMED: payments inbox, payment record form, bank statements and withdrawal requests use the shared money formatter, status badges, warning text, loading/empty/error states and `ResponsiveTable`; real-page render tests in `scripts/uiStateWiring.entry.mjs`.
 
 ### Batch 6: Payroll (Complex Workflow)
 

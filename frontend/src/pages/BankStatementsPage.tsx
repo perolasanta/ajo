@@ -24,6 +24,7 @@ import {
   parseBankStatementHeaders,
   suggestBankStatementMapping,
 } from "../bankStatementsUpload.mjs";
+import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
@@ -447,9 +448,7 @@ export default function BankStatementsPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <strong>{row.narration}</strong>
-                      <span className="rounded-full bg-[#E8F4F1] px-2 py-1 text-xs font-medium text-[#15332E]">
-                        {row.status.replaceAll("_", " ")}
-                      </span>
+                      <Badge status={row.status} />
                     </div>
                     <p className="mt-1 text-sm text-muted">
                       {row.line_date ?? "Date unavailable"} · {row.reference ?? "No reference"}

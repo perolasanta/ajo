@@ -8,8 +8,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import MembersPage from "../src/pages/MembersPage";
 import LoansPage, { NewLoanApplicationPage } from "../src/pages/LoansPage";
 import PaymentsPage from "../src/pages/PaymentsPage";
+import PaymentReceiptPage from "../src/pages/PaymentReceiptPage";
 import { PaymentCashPanel } from "../src/pages/PaymentCashPanel";
 import DisbursementsPage from "../src/pages/DisbursementsPage";
+import DisbursementDetailPage from "../src/pages/DisbursementDetailPage";
 import PayrollPage from "../src/pages/PayrollPage";
 import DividendsPage from "../src/pages/DividendsPage";
 import SharePurchasesPage from "../src/pages/SharePurchasesPage";
@@ -507,4 +509,313 @@ test("Member detail formats balances as ₦X,XXX.XX and shows the status badge",
   );
   assert.match(html, /₦1,234\.56/);
   assert.match(html, /Approved/);
+});
+
+// Batch 5: payments and disbursements render with shared money, badges, warnings and responsive tables.
+const batch5Payment = {
+  id: "p1",
+  member_id: "m1",
+  member_no: "AJ-001",
+  member_name: "Ada Obi",
+  loan_id: null,
+  loan_name: null,
+  purpose: "savings",
+  amount_kobo: 123456,
+  channel: "bank_transfer",
+  status: "pending",
+  recorded_by: "u2",
+  recorded_by_name: "Other Officer",
+  rejected_reason: null,
+  recorded_at: "2026-01-01T10:00:00Z",
+  received_on: "2026-01-01",
+  receipt_no: null,
+  no_eligible_confirmer: true,
+};
+
+test("Payments list formats money, badges status and warns about an unused confirmer", () => {
+  const { html } = renderPage(PaymentsPage, "/payments", {
+    data: {
+      payments: { items: [batch5Payment], total: 1, page: 1, page_size: 25 },
+      "payment-members": [],
+    },
+  });
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /Pending/);
+  assert.match(html, /No other eligible person can confirm this/i);
+  assert.match(html, /md:hidden/);
+});
+
+test("Payments tabs are keyboard-reachable buttons in a labelled tablist", () => {
+  const { html } = renderPage(PaymentsPage, "/payments", { data: { "payment-members": [] } });
+  assert.match(html, /role="tablist" aria-label="Payments list view"/);
+  assert.match(html, /role="tab" aria-selected="true"/);
+  assert.match(html, /<button type="button"/);
+});
+
+test("Payment receipt disables confirmation for the recorder and gives the reason", () => {
+  const { html, buttons } = renderPage(
+    PaymentReceiptPage,
+    "/payments/:paymentId",
+    {
+      data: {
+        session: { user_id: "u1", roles: ["officer"] },
+        payment: {
+          ...batch5Payment,
+          provider_reference: "TRF-1",
+          confirmed_by: null,
+          confirmed_at: null,
+          recorded_by: "u1",
+        },
+      },
+    },
+    "/payments/p1",
+  );
+  assert.match(html, /You recorded this; another person must confirm/);
+  const confirm = buttons.find((button) => button.text === "Confirm");
+  assert.ok(confirm, "the Confirm action is rendered");
+  assert.equal(confirm.disabled, true);
+});
+
+test("Payment receipt shows the rejection reason to the recorder with warning tokens", () => {
+  const { html } = renderPage(
+    PaymentReceiptPage,
+    "/payments/:paymentId",
+    {
+      data: {
+        session: { user_id: "u1", roles: ["officer"] },
+        payment: {
+          ...batch5Payment,
+          status: "rejected",
+          provider_reference: "TRF-1",
+          confirmed_by: "u2",
+          confirmed_at: "2026-01-02T10:00:00Z",
+          rejected_reason: "Duplicate transfer",
+          recorded_by: "u1",
+        },
+      },
+    },
+    "/payments/p1",
+  );
+  assert.match(html, /Transfer rejected: Duplicate transfer/);
+  assert.match(html, /bg-warning-soft/);
+});
+
+const batch5Receipt = {
+  id: "r1",
+  member_id: "m1",
+  member_no: "AJ-001",
+  member_name: "Ada Obi",
+  receipt_no: 7,
+  purpose: "savings",
+  amount_kobo: 123456,
+  received_on: "2026-01-01",
+  recorded_at: "2026-01-01T10:00:00Z",
+  recorded_by: "u1",
+  recorded_by_name: "Ada",
+  cash_banking_days: 2,
+  age_days: 3,
+  overdue: true,
+  no_eligible_confirmer: true,
+};
+
+test("Cash receipts disable self-recorded selection, warn and stack on small screens", () => {
+  const { html } = renderElement(
+    React.createElement(PaymentCashPanel, { roles: ["treasurer"], userId: "u1" }),
+    "/payments",
+    {
+      data: {
+        "cash-awaiting-deposit": [batch5Receipt],
+        "cash-on-hand-summary": {
+          ledger_balance_kobo: 123456,
+          unallocated_kobo: 123456,
+          officers: [],
+        },
+      },
+    },
+  );
+  assert.match(html, /You recorded this; another treasurer must confirm/);
+  assert.match(html, /No other eligible person can confirm this/i);
+  assert.match(html, /Overdue/);
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /aria-label="Select receipt 7"/);
+  assert.match(html, /disabled=""/);
+  assert.match(html, /md:hidden/);
+});
+
+const batch5Request = {
+  id: "req1",
+  member_id: "m1",
+  member_no: "AJ-001",
+  member_name: "Ada Obi",
+  requested_by: "u2",
+  requester_name: "Other Treasurer",
+  requested_at: "2026-01-01T10:00:00Z",
+  amount_kobo: 123456,
+  status: "pending",
+  rejection_reason: null,
+};
+
+function renderWithdrawalRequests(items, userId = "u1") {
+  return renderPage(WithdrawalRequestsPage, "/withdrawal-requests", {
+    data: {
+      session: { user_id: userId, roles: ["treasurer"] },
+      "notification-summary": {},
+      "withdrawal-request-queue": { items, total: items.length },
+    },
+  });
+}
+
+test("Withdrawal requests format money, badge status and stack on small screens", () => {
+  const { html } = renderWithdrawalRequests([batch5Request]);
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /Pending/);
+  assert.match(html, /md:hidden/);
+  assert.match(html, /id="withdrawal-req1"/);
+});
+
+test("Withdrawal requests hide the decision buttons from the requester", () => {
+  const { html, buttons } = renderWithdrawalRequests([
+    { ...batch5Request, requested_by: "u1", requester_name: "Ada" },
+  ]);
+  assert.match(html, /You requested this; another treasurer must approve/);
+  assert.equal(buttons.some((button) => button.text === "Approve"), false);
+  assert.equal(buttons.some((button) => button.text === "Reject"), false);
+});
+
+test("Withdrawal approval confirms the shared money format", () => {
+  const originalConfirm = globalThis.window.confirm;
+  let confirmText = "";
+  globalThis.window.confirm = (text) => {
+    confirmText = text;
+    return false;
+  };
+  try {
+    const { buttons } = renderWithdrawalRequests([batch5Request]);
+    const approve = buttons.find((button) => button.text === "Approve");
+    assert.ok(approve, "a treasurer sees the Approve action");
+    assert.equal(approve.disabled, false);
+    approve.onClick();
+    assert.match(confirmText, /Approve ₦1,234\.56 for Ada Obi/);
+  } finally {
+    globalThis.window.confirm = originalConfirm;
+  }
+});
+
+const batch5Disbursement = {
+  id: "d1",
+  loan_id: "l1",
+  application_id: "a1",
+  member_no: "AJ-001",
+  full_name: "Ada Obi",
+  amount_kobo: 123456,
+  status: "pending_authorization",
+  prepared_by: "u1",
+  prepared_by_name: "Ada",
+  authorized_by: null,
+  authorized_by_name: null,
+  transfer_reference: null,
+  transfer_date: null,
+  confirmed_by: null,
+  confirmed_by_name: null,
+  failure_reason: null,
+  reversal_reason: null,
+  created_at: "2026-01-01T10:00:00Z",
+  authorized_at: null,
+  transfer_recorded_at: null,
+  paid_at: null,
+  failed_at: null,
+  reversed_at: null,
+};
+
+test("Disbursement detail shows workflow steps, money, status and the maker-checker reason", () => {
+  const { html, buttons } = renderPage(
+    DisbursementDetailPage,
+    "/disbursements/:disbursementId",
+    {
+      data: {
+        session: { user_id: "u1", roles: ["admin", "treasurer"] },
+        disbursement: batch5Disbursement,
+      },
+    },
+    "/disbursements/d1",
+  );
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /Pending authorization/);
+  assert.match(html, /Prepared/);
+  assert.match(html, /You prepared this disbursement, so you cannot authorize it/);
+  assert.equal(buttons.some((button) => button.text === "Authorize"), false);
+});
+
+test("Disbursement detail shows later workflow steps when timestamps exist", () => {
+  const { html } = renderPage(
+    DisbursementDetailPage,
+    "/disbursements/:disbursementId",
+    {
+      data: {
+        session: { user_id: "u3", roles: ["admin"] },
+        disbursement: {
+          ...batch5Disbursement,
+          status: "paid",
+          authorized_by: "u2",
+          authorized_by_name: "Other Admin",
+          authorized_at: "2026-01-01T11:00:00Z",
+          transfer_reference: "TRF-1",
+          transfer_recorded_at: "2026-01-01T12:00:00Z",
+          confirmed_by: "u3",
+          confirmed_by_name: "Third Admin",
+          paid_at: "2026-01-01T13:00:00Z",
+        },
+      },
+    },
+    "/disbursements/d1",
+  );
+  assert.match(html, /Authorized/);
+  assert.match(html, /Transfer recorded/);
+  assert.match(html, /Paid confirmed/);
+  assert.match(html, /Paid/);
+});
+
+test("Bank statements show statement-line status through the shared badge", () => {
+  const { html } = renderPage(BankStatementsPage, "/payments/bank-statements", {
+    data: {
+      session: { user_id: "u1", roles: ["officer"] },
+      "bank-statement-lines": {
+        items: [
+          {
+            id: "s1",
+            narration: "POS payment",
+            status: "suggested",
+            line_date: "2026-01-01",
+            reference: "REF-1",
+            credit_kobo: 123456,
+            debit_kobo: 0,
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 25,
+      },
+    },
+  });
+  assert.match(html, /Suggested/);
+  assert.match(html, /₦1,234\.56/);
+});
+
+test("Payment record form stays hidden from read-only roles", () => {
+  const { html } = renderElement(
+    React.createElement(PaymentRecordForm, { roles: ["admin", "auditor"] }),
+    "/payments",
+    { data: { "payment-members": [] } },
+  );
+  assert.doesNotMatch(html, /Record a payment/);
+});
+
+test("Payment record form keeps its amount field labelled and keyboard reachable", () => {
+  const { html } = renderElement(
+    React.createElement(PaymentRecordForm, { roles: ["officer"] }),
+    "/payments",
+    { data: { "payment-members": [] } },
+  );
+  assert.match(html, /for="amount-/);
+  assert.match(html, /type="number"/);
 });

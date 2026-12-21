@@ -14,6 +14,7 @@ import { Button } from "../ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateReceived, Money } from "../ui/Format";
 import { Input } from "../ui/Input";
+import { ResponsiveTable } from "../ui/Table";
 import { noEligibleConfirmerWarning, pendingNoConfirmerSummary } from "../paymentNoConfirmer.mjs";
 
 function message(error: unknown): string {
@@ -191,84 +192,103 @@ export function PaymentCashPanel({ roles, userId }: { roles: string[]; userId: s
         />
       )}
       {receipts.data && receipts.data.length > 0 && (
-        <div className="overflow-x-auto rounded-card border border-border bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-[#FAF9F6] text-xs uppercase text-muted">
-              <tr>
-                {canDeposit && <th className="p-3">Select</th>}
-                <th className="p-3">Receipt</th>
-                <th className="p-3">Member</th>
-                <th className="p-3">Amount</th>
-                <th className="p-3">Received</th>
-                <th className="p-3">Recorded by</th>
-                <th className="p-3">Age / window</th>
-              </tr>
-            </thead>
-            <tbody>
-              {receipts.data.map((receipt) => {
+        <ResponsiveTable
+          data={receipts.data}
+          getRowKey={(receipt) => receipt.id}
+          columns={[
+            {
+              key: "select",
+              header: "Select",
+              role: canDeposit ? "meta" : "hidden",
+              render: (receipt) => {
                 const selfRecorded = receipt.recorded_by === userId;
-                const isSelected = selectedIds.includes(receipt.id);
                 return (
-                  <tr key={receipt.id} className="border-b border-border align-top">
-                    {canDeposit && (
-                      <td className="p-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select receipt ${receipt.receipt_no ?? receipt.id}`}
-                          checked={isSelected}
-                          disabled={selfRecorded}
-                          onChange={() => toggleReceipt(receipt)}
-                        />
-                        {selfRecorded && (
-                          <p className="mt-1 max-w-40 text-xs text-muted">
-                            You recorded this; another treasurer must confirm.
-                          </p>
-                        )}
-                        {receipt.no_eligible_confirmer && (
-                          <p className="mt-1 max-w-48 text-xs text-warning">
-                            {noEligibleConfirmerWarning}
-                          </p>
-                        )}
-                      </td>
+                  <>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select receipt ${receipt.receipt_no ?? receipt.id}`}
+                      checked={selectedIds.includes(receipt.id)}
+                      disabled={selfRecorded}
+                      onChange={() => toggleReceipt(receipt)}
+                    />
+                    {selfRecorded && (
+                      <p className="mt-1 max-w-40 text-xs text-muted">
+                        You recorded this; another treasurer must confirm.
+                      </p>
                     )}
-                    <td className="p-3">
-                      {receipt.receipt_no ? (
-                        <a
-                          className="text-primary underline"
-                          href={`/payments/${receipt.id}`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {receipt.receipt_no}
-                        </a>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="p-3">
-                      <span>{receipt.member_name}</span>
-                      <span className="block text-xs text-muted">{receipt.member_no}</span>
-                    </td>
-                    <td className="p-3">
-                      <Money kobo={receipt.amount_kobo} />
-                    </td>
-                    <td className="p-3">
-                      <DateReceived value={receipt.received_on} />
-                    </td>
-                    <td className="p-3">{receipt.recorded_by_name}</td>
-                    <td className="p-3">
-                      <span>
-                        {receipt.age_days} {receipt.age_days === 1 ? "day" : "days"} /{" "}
-                        {receipt.cash_banking_days}
-                      </span>
-                      {receipt.overdue && <Badge status="overdue" />}
-                    </td>
-                  </tr>
+                    {receipt.no_eligible_confirmer && (
+                      <p className="mt-1 max-w-48 text-xs text-warning">
+                        {noEligibleConfirmerWarning}
+                      </p>
+                    )}
+                  </>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
+              },
+            },
+            {
+              key: "receipt",
+              header: "Receipt",
+              role: "meta",
+              render: (receipt) =>
+                receipt.receipt_no ? (
+                  <a
+                    className="text-primary underline"
+                    href={`/payments/${receipt.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {receipt.receipt_no}
+                  </a>
+                ) : (
+                  "—"
+                ),
+            },
+            {
+              key: "member",
+              header: "Member",
+              role: "title",
+              render: (receipt) => (
+                <div className="min-w-0">
+                  <span>{receipt.member_name}</span>
+                  <span className="block text-xs text-muted">{receipt.member_no}</span>
+                </div>
+              ),
+            },
+            {
+              key: "amount",
+              header: "Amount",
+              role: "meta",
+              numeric: true,
+              render: (receipt) => <Money kobo={receipt.amount_kobo} />,
+            },
+            {
+              key: "received",
+              header: "Received",
+              role: "meta",
+              render: (receipt) => <DateReceived value={receipt.received_on} />,
+            },
+            {
+              key: "recorded-by",
+              header: "Recorded by",
+              role: "meta",
+              render: (receipt) => receipt.recorded_by_name,
+            },
+            {
+              key: "age",
+              header: "Age / window",
+              role: "badge",
+              render: (receipt) => (
+                <div className="space-y-1">
+                  <span>
+                    {receipt.age_days} {receipt.age_days === 1 ? "day" : "days"} /{" "}
+                    {receipt.cash_banking_days}
+                  </span>
+                  {receipt.overdue && <Badge status="overdue" />}
+                </div>
+              ),
+            },
+          ]}
+        />
       )}
 
       {canDeposit && receipts.data && receipts.data.length > 0 && (
