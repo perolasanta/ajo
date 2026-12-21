@@ -7,6 +7,18 @@ export function Button({ children, onClick, ...props }) {
     text: typeof children === "string" ? children : "",
     onClick,
     variant: props.variant,
+    disabled: Boolean(props.disabled || props.loading),
+    role: props.role,
+    ariaSelected: props["aria-selected"],
   });
-  return React.createElement("button", { type: "button" }, children);
+  return React.createElement(
+    "button",
+    {
+      type: "button",
+      disabled: props.disabled || props.loading,
+      role: props.role,
+      "aria-selected": props["aria-selected"],
+    },
+    children,
+  );
 }
