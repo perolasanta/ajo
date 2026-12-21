@@ -106,7 +106,10 @@ export default function PaymentReceiptPage() {
         </section>
       )}
       {record.status === "rejected" && session.data.user_id === record.recorded_by && (
-        <p className="mb-4 rounded-control bg-amber-50 p-3 text-sm text-amber-950" role="status">
+        <p
+          className="mb-4 rounded-control bg-warning-soft p-3 text-sm text-warning"
+          role="status"
+        >
           Transfer rejected: {record.rejected_reason || "No reason was provided."}
         </p>
       )}
