@@ -8,6 +8,7 @@ import { Card } from "../ui/Card";
 import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { DateTime, Money } from "../ui/Format";
 import { PageHeader } from "../ui/PageHeader";
+import { formatNaira } from "../lib";
 
 type Session = { user_id: string; roles: string[] };
 
@@ -88,7 +89,7 @@ export default function WithdrawalRequestsPage() {
     if (decision === "reject" && !reason) return;
     if (
       !window.confirm(
-        `${decision === "approve" ? "Approve" : "Reject"} ₦${(item.amount_kobo / 100).toFixed(2)} for ${item.member_name}?`,
+        `${decision === "approve" ? "Approve" : "Reject"} ${formatNaira(item.amount_kobo)} for ${item.member_name}?`,
       )
     )
       return;
