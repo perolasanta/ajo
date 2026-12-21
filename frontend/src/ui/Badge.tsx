@@ -10,6 +10,7 @@ import {
   Pencil,
   Repeat2,
   TimerOff,
+  X,
 } from "lucide-react";
 import type { PropsWithChildren } from "react";
 import { cn } from "../lib";
@@ -29,6 +30,31 @@ const statuses = {
   closed: { label: "Closed", className: "bg-stone-200 text-stone-700", Icon: Lock },
   disputed: { label: "Disputed", className: "bg-danger-soft text-danger", Icon: AlertTriangle },
   expired: { label: "Expired", className: "bg-bg text-muted", Icon: TimerOff },
+  pending: { label: "Pending", className: "bg-warning-soft text-warning", Icon: Clock },
+  received: { label: "Received", className: "bg-info-soft text-info", Icon: CircleArrowRight },
+  "pending_authorization": {
+    label: "Pending authorization",
+    className: "bg-warning-soft text-warning",
+    Icon: Clock,
+  },
+  authorized: { label: "Authorized", className: "bg-info-soft text-info", Icon: CircleArrowRight },
+  "transfer_recorded": {
+    label: "Transfer recorded",
+    className: "bg-info-soft text-info",
+    Icon: Banknote,
+  },
+  confirmed: { label: "Confirmed", className: "bg-success-soft text-success", Icon: Check },
+  banked: { label: "Banked", className: "bg-success-soft text-success", Icon: Banknote },
+  paid: { label: "Paid", className: "bg-success-soft text-success", Icon: Check },
+  rejected: { label: "Rejected", className: "bg-danger-soft text-danger", Icon: X },
+  cancelled: { label: "Cancelled", className: "bg-bg text-muted", Icon: X },
+  failed: { label: "Failed", className: "bg-danger-soft text-danger", Icon: AlertTriangle },
+  reversed: { label: "Reversed", className: "bg-danger-soft text-danger", Icon: AlertTriangle },
+  overdue: { label: "Overdue", className: "bg-warning-soft text-warning", Icon: Clock },
+  unmatched: { label: "Unmatched", className: "bg-warning-soft text-warning", Icon: CircleDot },
+  suggested: { label: "Suggested", className: "bg-info-soft text-info", Icon: Eye },
+  matched: { label: "Matched", className: "bg-success-soft text-success", Icon: Check },
+  ignored: { label: "Ignored", className: "bg-bg text-muted", Icon: X },
 } as const;
 
 export function Badge({

@@ -193,7 +193,7 @@ export default function WithdrawalRequestsPage() {
                         <DateTime value={item.requested_at} />
                       </td>
                       <td className="p-3">
-                        <Badge>{item.status}</Badge>
+                        <Badge status={item.status} />
                       </td>
                       <td className="p-3">
                         {item.status !== "pending" ? (
