@@ -310,11 +310,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Tests:** `npm run test:roles`, payment/disbursement tests  
 **Checklist:**
 
-- [ ] Verify disabled buttons show reason ("A different authorizer must approve")
-- [ ] Verify bank statement import flow
-- [ ] Verify cash deposit: different treasurer from all recorders
-- [ ] Verify disbursement stepper: prepare → authorize → record → confirm
-- [ ] Audit action eligibility badge counts
+- [ ] CONFIRMED — `PaymentDecisionActions.tsx:83-90` disables Confirm for the recorder and explains "You recorded this; another person must confirm."; `DisbursementDetailPage.tsx:185-187` hides authorize for the preparer and explains it. The quoted wording is only a design-preview sample (`DesignPage.tsx:201`).
+- [ ] CONFIRMED — `BankStatementsPage.tsx:254-327` implements upload → column mapping → server preview → import of evidence-only rows; imports never post to the ledger (`:255`).
+- [ ] CONFIRMED — `PaymentCashPanel.tsx:53-57,209-225` refuses to select any receipt recorded by the current treasurer and shows the reason on that receipt.
+- [ ] CONFIRMED — `DisbursementDetailPage.tsx:339` renders `eventsForDisbursement`; `disbursementTimeline.js:21-39` shows Prepared → Authorized → Transfer recorded → Paid confirmed (plus failed and reversed).
+- [ ] CONFIRMED — `navigation.js:75-120` counts payments, disbursement and withdrawal eligibility; `navigation.test.mjs:141-147,273-290` asserts the counts and role unions.
 
 ### Batch 6: Payroll (Complex Workflow)
 
