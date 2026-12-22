@@ -578,7 +578,11 @@ export default function PayrollDetailPage() {
               {dryRunResult.rows.length === 0 ? (
                 <p className="mt-2 text-sm text-muted">No parsed data rows.</p>
               ) : (
-                <div className="mt-2 max-h-[28rem] space-y-2 overflow-y-auto pr-1">
+                <div
+                  className="mt-2 max-h-[28rem] space-y-2 overflow-y-auto pr-1"
+                  tabIndex={0}
+                  aria-label="Dry-run row classifications"
+                >
                   {dryRunResult.rows.map((row, index) => (
                     <article
                       key={`${row.row}-${index}`}
@@ -632,7 +636,12 @@ export default function PayrollDetailPage() {
           retained.
         </p>
         {data.exceptions.length === 0 ? (
-          <p className="mt-4 text-sm text-muted">No persisted payroll exceptions.</p>
+          <div className="mt-4">
+            <EmptyState
+              title="No persisted payroll exceptions"
+              detail="Imported exceptions that need a resolution note will appear here."
+            />
+          </div>
         ) : (
           <div className="mt-4 space-y-3">
             {data.exceptions.map((exception) => (
@@ -897,7 +906,11 @@ export default function PayrollDetailPage() {
                 {data.exceptions.length === 0 ? (
                   <p className="mt-2 text-sm text-muted">No exceptions recorded.</p>
                 ) : (
-                  <div className="mt-2 max-h-48 space-y-2 overflow-y-auto pr-1">
+                  <div
+                    className="mt-2 max-h-48 space-y-2 overflow-y-auto pr-1"
+                    tabIndex={0}
+                    aria-label="Persisted exceptions for sign-off"
+                  >
                     {data.exceptions.map((exception, index) => (
                       <article
                         key={`${exception.staff_no_raw}-${index}`}

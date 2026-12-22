@@ -32,13 +32,13 @@ const statuses = {
   expired: { label: "Expired", className: "bg-bg text-muted", Icon: TimerOff },
   pending: { label: "Pending", className: "bg-warning-soft text-warning", Icon: Clock },
   received: { label: "Received", className: "bg-info-soft text-info", Icon: CircleArrowRight },
-  "pending_authorization": {
+  pending_authorization: {
     label: "Pending authorization",
     className: "bg-warning-soft text-warning",
     Icon: Clock,
   },
   authorized: { label: "Authorized", className: "bg-info-soft text-info", Icon: CircleArrowRight },
-  "transfer_recorded": {
+  transfer_recorded: {
     label: "Transfer recorded",
     className: "bg-info-soft text-info",
     Icon: Banknote,
