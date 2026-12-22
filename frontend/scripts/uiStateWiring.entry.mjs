@@ -679,8 +679,14 @@ test("Withdrawal requests hide the decision buttons from the requester", () => {
     { ...batch5Request, requested_by: "u1", requester_name: "Ada" },
   ]);
   assert.match(html, /You requested this; another treasurer must approve/);
-  assert.equal(buttons.some((button) => button.text === "Approve"), false);
-  assert.equal(buttons.some((button) => button.text === "Reject"), false);
+  assert.equal(
+    buttons.some((button) => button.text === "Approve"),
+    false,
+  );
+  assert.equal(
+    buttons.some((button) => button.text === "Reject"),
+    false,
+  );
 });
 
 test("Withdrawal approval confirms the shared money format", () => {
@@ -744,7 +750,10 @@ test("Disbursement detail shows workflow steps, money, status and the maker-chec
   assert.match(html, /Pending authorization/);
   assert.match(html, /Prepared/);
   assert.match(html, /You prepared this disbursement, so you cannot authorize it/);
-  assert.equal(buttons.some((button) => button.text === "Authorize"), false);
+  assert.equal(
+    buttons.some((button) => button.text === "Authorize"),
+    false,
+  );
 });
 
 test("Disbursement detail shows later workflow steps when timestamps exist", () => {
@@ -899,7 +908,10 @@ test("Payroll detail hides sign-off from the poster and warns with warning token
   const { html, buttons } = renderPayrollDetail(batch6Run);
   assert.match(html, /A different administrator must sign off because you imported or posted/);
   assert.match(html, /bg-warning-soft/);
-  assert.equal(buttons.some((button) => button.text === "Sign off run"), false);
+  assert.equal(
+    buttons.some((button) => button.text === "Sign off run"),
+    false,
+  );
   assert.match(html, /aria-current="step"/);
   assert.match(html, /Posted/);
   assert.match(html, /Short/);
@@ -925,5 +937,8 @@ test("Payroll detail warns admins that posting is reserved for treasurers", () =
   assert.match(html, /Posting is reserved for treasurers; administrators cannot post runs/);
   assert.match(html, /bg-warning-soft/);
   assert.match(html, /Imported/);
-  assert.equal(buttons.some((button) => button.text === "Post run"), false);
+  assert.equal(
+    buttons.some((button) => button.text === "Post run"),
+    false,
+  );
 });
