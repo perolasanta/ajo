@@ -13,6 +13,7 @@ import { PaymentCashPanel } from "../src/pages/PaymentCashPanel";
 import DisbursementsPage from "../src/pages/DisbursementsPage";
 import DisbursementDetailPage from "../src/pages/DisbursementDetailPage";
 import PayrollPage from "../src/pages/PayrollPage";
+import PayrollDetailPage from "../src/pages/PayrollDetailPage";
 import DividendsPage from "../src/pages/DividendsPage";
 import SharePurchasesPage from "../src/pages/SharePurchasesPage";
 import ShareRegisterPage from "../src/pages/ShareRegisterPage";
@@ -818,4 +819,111 @@ test("Payment record form keeps its amount field labelled and keyboard reachable
   );
   assert.match(html, /for="amount-/);
   assert.match(html, /type="number"/);
+});
+
+const batch6Run = {
+  run_id: "pr1",
+  period_year: 2026,
+  period_month: 12,
+  status: "posted",
+  expected_total_kobo: 123456,
+  file_total_kobo: 120000,
+  bank_receipt_total_kobo: null,
+  variance_kobo: null,
+  counts: { matched: 3, short: 1 },
+  component_totals_kobo: { loan: 100000, savings: 20000, dues: 3456 },
+  created_by: "u2",
+  created_by_name: "Unnamed user",
+  imported_by: "u2",
+  imported_by_name: "Bola Ade",
+  posted_by: "u1",
+  posted_by_name: "Ada Obi",
+  signed_off_by: null,
+  signed_off_by_name: null,
+  created_at: "2026-12-01T10:00:00Z",
+  imported_at: "2026-12-02T10:00:00Z",
+  posted_at: "2026-12-03T10:00:00Z",
+  signed_off_at: null,
+  exceptions: [
+    {
+      item_id: "e1",
+      staff_no_raw: "STF-9",
+      classification: "short",
+      actual_kobo: 110000,
+      resolution_note: null,
+    },
+  ],
+};
+
+function renderPayrollDetail(run, roles = ["admin"]) {
+  return renderPage(
+    PayrollDetailPage,
+    "/payroll/runs/:runId",
+    { data: { session: { user_id: "u1", roles }, "payroll-run": run } },
+    "/payroll/runs/pr1",
+  );
+}
+
+test("Payroll list formats money, badges posted status and stacks on small screens", () => {
+  const { html } = renderPage(
+    PayrollPage,
+    "/payroll",
+    {
+      data: {
+        session: { user_id: "u1", roles: ["admin"] },
+        "notification-summary": { payroll: { awaiting_sign_off: 1, awaiting_posting: 0 } },
+        "payroll-profiles": { items: [] },
+        "payroll-runs": { items: [batch6Run], total: 1, page: 1, page_size: 10 },
+      },
+    },
+    "/payroll?action=needed",
+  );
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /Posted/);
+  assert.match(html, /Needs my action/);
+  assert.match(html, /text-warning/);
+  assert.doesNotMatch(html, /text-amber-800/);
+  assert.match(html, /md:hidden/);
+});
+
+test("Payroll tabs are keyboard-reachable buttons in a labelled tablist", () => {
+  const { html } = renderPage(PayrollPage, "/payroll", {
+    data: { "payroll-profiles": { items: [] } },
+  });
+  assert.match(html, /role="tablist" aria-label="Payroll list view"/);
+  assert.match(html, /role="tab" aria-selected="true"/);
+  assert.match(html, /<button type="button"/);
+});
+
+test("Payroll detail hides sign-off from the poster and warns with warning tokens", () => {
+  const { html, buttons } = renderPayrollDetail(batch6Run);
+  assert.match(html, /A different administrator must sign off because you imported or posted/);
+  assert.match(html, /bg-warning-soft/);
+  assert.equal(buttons.some((button) => button.text === "Sign off run"), false);
+  assert.match(html, /aria-current="step"/);
+  assert.match(html, /Posted/);
+  assert.match(html, /Short/);
+  assert.match(html, /₦1,234\.56/);
+  assert.match(html, /Unnamed user/);
+  assert.match(html, /Resolution note not yet added/);
+});
+
+test("Payroll detail offers sign-off to a different admin and shows the shared empty state", () => {
+  const { html, buttons } = renderPayrollDetail({
+    ...batch6Run,
+    posted_by: "u2",
+    exceptions: [],
+  });
+  const signOff = buttons.find((button) => button.text === "Sign off run");
+  assert.ok(signOff, "a different admin sees the Sign off run action");
+  assert.equal(signOff.disabled, false);
+  assert.match(html, /No persisted payroll exceptions/);
+});
+
+test("Payroll detail warns admins that posting is reserved for treasurers", () => {
+  const { html, buttons } = renderPayrollDetail({ ...batch6Run, status: "imported" });
+  assert.match(html, /Posting is reserved for treasurers; administrators cannot post runs/);
+  assert.match(html, /bg-warning-soft/);
+  assert.match(html, /Imported/);
+  assert.equal(buttons.some((button) => button.text === "Post run"), false);
 });
