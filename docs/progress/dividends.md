@@ -35,7 +35,7 @@ All database migrations (0043, 0044) corrected. Backend service and API compile 
 - [x] 5. Wire shared dividend approval eligibility, notifications, channel-aware dedupe checks, and tests.
 - [x] 6. Add the Dividends page, role-aware navigation/badge/mobile menu, API types/client, and frontend tests.
 - [x] 7. Add the dividend year label to member statements and record dividend rules plus mid-year share purchase, member exit, tax, and cash/bank payout TODOs in `docs/decisions.md`.
-- [x] Final verification: allowed local checks, migration-head/check script, targeted tests/CI as allowed by repository run mode, and update the PR summary.
+- [x] Final verification: allowed local checks, migration-head/check script, targeted tests/CI as allowed by the AGENTS.md run mode (the owner's prompt decides), and update the PR summary.
 
 ## Findings and implementation choices
 
@@ -111,4 +111,4 @@ Code Quality:
 ## Checkpoint notes
 
 - Branch: `feat/dividends`; draft PR #86 is open.
-- Repository run mode forbids Docker, pytest, and migration execution and permits only Ruff and mypy locally. `make check-fast` includes pytest collection and other checks, so it cannot be run in this mode; rely on permitted checks and GitHub CI, and report any unavailable results accurately.
+- Under the AGENTS.md run mode, the owner's prompt decides the git workflow, test commands and report format; no agent runs Docker or the full backend suite unless the prompt says so, and GitHub CI judges the full backend suite. Targeted tests and Checks commands run when their tools are installed; report any unavailable results accurately.
