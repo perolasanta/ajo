@@ -89,7 +89,12 @@ export default function AuditPage() {
         </Button>
       </PageHeader>
       {verification.data && (
-        <p className="mb-4 text-sm" role="status">
+        <p
+          className={`mb-4 rounded-control p-3 text-sm font-medium ${
+            verification.data.ok ? "bg-success-soft text-success" : "bg-danger-soft text-danger"
+          }`}
+          role="status"
+        >
           {verification.data.ok
             ? `Chain verified across ${verification.data.entries_checked} events.`
             : `Chain broken at position ${verification.data.first_broken_position}.`}
@@ -191,11 +196,21 @@ export default function AuditPage() {
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#FAF9F6] text-[11px] uppercase tracking-[0.12em] text-muted">
                   <tr>
-                    <th className="px-3 py-3">When</th>
-                    <th className="px-3 py-3">Action</th>
-                    <th className="px-3 py-3">Entity</th>
-                    <th className="px-3 py-3">Actor</th>
-                    <th className="px-3 py-3">Summary</th>
+                    <th scope="col" className="px-3 py-3">
+                      When
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      Action
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      Entity
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      Actor
+                    </th>
+                    <th scope="col" className="px-3 py-3">
+                      Summary
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -284,7 +299,16 @@ function EventRow({ event, onOpen }: { event: AuditEvent; onOpen: (event: AuditE
       <td className="border-b border-border px-3 py-3 whitespace-nowrap">
         {formatTimestamp(event.timestamp)}
       </td>
-      <td className="border-b border-border px-3 py-3 font-medium">{event.action}</td>
+      <td className="border-b border-border px-3 py-3 font-medium">
+        <button
+          type="button"
+          className="text-left font-medium text-primary underline-offset-2 hover:underline"
+          aria-label={`View audit event ${event.action}`}
+          onClick={() => onOpen(event)}
+        >
+          {event.action}
+        </button>
+      </td>
       <td className="border-b border-border px-3 py-3">
         {event.entity_type}
         <span className="block text-xs text-muted">{event.entity_id ?? "—"}</span>
