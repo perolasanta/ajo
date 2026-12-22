@@ -103,7 +103,11 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
   return (
     <ol className="flex gap-2 overflow-x-auto">
       {steps.map((step, index) => (
-        <li key={step} className="flex min-w-max items-center gap-2 text-xs">
+        <li
+          key={step}
+          aria-current={index === current ? "step" : undefined}
+          className="flex min-w-max items-center gap-2 text-xs"
+        >
           <span
             className={cn(
               "grid size-6 place-items-center rounded-full border",

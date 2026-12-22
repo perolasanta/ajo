@@ -324,10 +324,10 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Tests:** `npm run test:roles`, payroll tests  
 **Checklist:**
 
-- [ ] Verify upload → dry-run → import → post → sign-off stepper
-- [ ] Verify exception resolution flow
-- [ ] Verify sign-off: different from poster
-- [ ] Audit actor label: full name only, "Unnamed user", "Unknown user"
+- [x] DONE — CONFIRMED: upload → dry-run → import → post → sign-off stepper exists (frontend/src/pages/PayrollDetailPage.tsx:334, frontend/src/payrollPolicy.mjs:23-31); current step now exposes `aria-current="step"` (frontend/src/ui/Feedback.tsx) and payroll status badges (`exported`/`imported`/`posted`/`signed_off`) now render labels with existing tokens in the shared Badge (frontend/src/ui/Badge.tsx), with a humanized fallback so an unknown status never renders blank
+- [x] DONE — CONFIRMED: exception resolution flow exists for treasurers on posted runs (frontend/src/pages/PayrollDetailPage.tsx:662-666, frontend/src/payrollPolicy.mjs:12-14); classification badges (`short`/`over`/`missing`/`unknown_member`/`duplicate`) now render in the shared Badge, persisted-exceptions empty state uses the shared EmptyState, and the dry-run/sign-off exception scroll regions are keyboard-focusable with labels (frontend/src/pages/PayrollDetailPage.tsx)
+- [x] DONE — CONFIRMED: sign-off must differ from poster/importer (frontend/src/payrollPolicy.mjs:35,44-46); maker-checker blocked messages, the admin-cannot-post message, and the runs list "Needs my action" label now use warning tokens instead of muted/hardcoded amber (frontend/src/pages/PayrollDetailPage.tsx, frontend/src/pages/PayrollPage.tsx:35)
+- [x] DONE — NOT TRUE: actor labels already follow the name-only rule with "Unnamed user"/"Unknown user" fallbacks supplied by the API (backend/app/domains/payroll/service.py:339-353) and rendered name-only in run history; money already uses the shared Money formatter and the runs list already uses ResponsiveTable with shared loading/error/empty states (frontend/src/pages/PayrollPage.tsx); real-page payroll render tests added in `scripts/uiStateWiring.entry.mjs`
 
 ### Batch 7: Settings, Staff, Audit (Admin Only)
 

@@ -32,13 +32,13 @@ const statuses = {
   expired: { label: "Expired", className: "bg-bg text-muted", Icon: TimerOff },
   pending: { label: "Pending", className: "bg-warning-soft text-warning", Icon: Clock },
   received: { label: "Received", className: "bg-info-soft text-info", Icon: CircleArrowRight },
-  "pending_authorization": {
+  pending_authorization: {
     label: "Pending authorization",
     className: "bg-warning-soft text-warning",
     Icon: Clock,
   },
   authorized: { label: "Authorized", className: "bg-info-soft text-info", Icon: CircleArrowRight },
-  "transfer_recorded": {
+  transfer_recorded: {
     label: "Transfer recorded",
     className: "bg-info-soft text-info",
     Icon: Banknote,
@@ -55,7 +55,25 @@ const statuses = {
   suggested: { label: "Suggested", className: "bg-info-soft text-info", Icon: Eye },
   matched: { label: "Matched", className: "bg-success-soft text-success", Icon: Check },
   ignored: { label: "Ignored", className: "bg-bg text-muted", Icon: X },
+  exported: { label: "Exported", className: "bg-info-soft text-info", Icon: CircleArrowRight },
+  imported: { label: "Imported", className: "bg-info-soft text-info", Icon: Eye },
+  posted: { label: "Posted", className: "bg-primary-soft text-primary", Icon: Banknote },
+  signed_off: { label: "Signed off", className: "bg-success-soft text-success", Icon: Check },
+  short: { label: "Short", className: "bg-warning-soft text-warning", Icon: AlertTriangle },
+  over: { label: "Over", className: "bg-warning-soft text-warning", Icon: Clock },
+  missing: { label: "Missing", className: "bg-danger-soft text-danger", Icon: X },
+  unknown_member: {
+    label: "Unknown member",
+    className: "bg-danger-soft text-danger",
+    Icon: AlertTriangle,
+  },
+  duplicate: { label: "Duplicate", className: "bg-warning-soft text-warning", Icon: Repeat2 },
 } as const;
+
+function humanizeStatus(status: string) {
+  const words = status.replaceAll("_", " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : words;
+}
 
 export function Badge({
   children,
@@ -63,7 +81,7 @@ export function Badge({
   className,
 }: PropsWithChildren<{ status?: string; className?: string }>) {
   const item = statuses[(status ?? String(children)).toLowerCase() as keyof typeof statuses] ?? {
-    label: children,
+    label: children ?? (status ? humanizeStatus(status) : undefined),
     className: "bg-bg text-muted",
     Icon: CircleDot,
   };
