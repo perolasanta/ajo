@@ -336,11 +336,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Tests:** `npm run test:roles`, settings/staff tests  
 **Checklist:**
 
-- [ ] Verify admin-only access
-- [ ] Verify settings approval workflow
-- [ ] Verify staff role management
-- [ ] Verify audit log display with "Verify chain" status
-- [ ] Verify name format: "Full Name (email)"
+- [x] DONE — NOT TRUE: admin-only access as a blanket rule — Staff is admin-only (frontend/src/pages/StaffPage.tsx:137) and Audit is admin/auditor (frontend/src/pages/AuditPage.tsx:76), but Settings admits officers and admins (frontend/src/pages/CooperativeSettingsPage.tsx:437), which docs/decisions.md §14 allows (officers propose, only admins approve); access left alone
+- [x] DONE — CONFIRMED: settings approval workflow existed with hardcoded amber/emerald/red classes, an unscrollable comparison table, and no Badge variants for `proposed`/`superseded`; review panel now uses warning/success/danger tokens, the comparison table is a keyboard-focusable labelled scroll region on small screens, and the shared Badge renders Proposed/Superseded (frontend/src/pages/CooperativeSettingsPage.tsx, frontend/src/ui/Badge.tsx)
+- [x] DONE — CONFIRMED: staff role management existed with a muted maker-checker warning, hardcoded amber highlight ring, and no Badge variants for `active`/`disabled`; warning now uses warning tokens, highlight uses the warning ring token, and the shared Badge renders Active/Disabled (frontend/src/pages/StaffPage.tsx, frontend/src/ui/Badge.tsx); the staff/audit table-header hex matches DESIGN.md and the shared Table, so it was left alone
+- [x] DONE — CONFIRMED: audit "Verify chain" result was plain unstyled text and desktop event rows were mouse-only; the result now renders in success/danger token banners and each desktop row has a keyboard-operable "View audit event" button with scoped column headers (frontend/src/pages/AuditPage.tsx)
+- [x] DONE — CONFIRMED: staff directory now shows "Full Name (email)" / "Unnamed user (email)" and a role-change target with no email shows "Unknown user" instead of the raw UUID (frontend/src/pages/StaffPage.tsx); NOT TRUE for audit/settings actor labels, which already arrive/format as "Full Name (email)" with the decisions.md fallbacks (backend/app/domains/auth/display_names.py, frontend/src/settingsReview.mjs:108-111); real-page Batch 7 render tests added in `scripts/uiStateWiring.entry.mjs`
 
 ### Batch 8: Polish & Accessibility Pass
 

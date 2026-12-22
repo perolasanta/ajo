@@ -510,13 +510,13 @@ function ProposalCard({
   const canApprove = pending && !isProposer && !(proposal.action === "add" && isTarget);
   return (
     <article
-      className={`rounded-card border border-border bg-surface p-4 sm:p-5 ${highlighted ? "ring-2 ring-amber-400" : ""}`}
+      className={`rounded-card border border-border bg-surface p-4 sm:p-5 ${highlighted ? "ring-2 ring-warning" : ""}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="break-words font-medium">
             {proposal.action === "add" ? "Add" : "Remove"} {proposal.role} ·{" "}
-            {proposal.target_email ?? proposal.target_user_id}
+            {proposal.target_email ?? "Unknown user"}
           </h3>
           <p className="mt-1 break-all text-xs text-muted">
             Proposed by {proposal.proposer_display_name}
@@ -575,7 +575,7 @@ function ProposalCard({
             </Button>
           )}
           {!canApprove && (
-            <span className="self-center text-xs text-muted">
+            <span className="self-center text-xs font-medium text-warning">
               {isProposer
                 ? "The proposer cannot approve."
                 : "The target cannot approve an added role."}
@@ -602,8 +602,9 @@ function StaffNameCell({
   if (!editing) {
     return (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="font-medium">{person.full_name || person.email}</span>
-        {person.full_name && <span className="break-all text-xs text-muted">{person.email}</span>}
+        <span className="break-all font-medium">
+          {person.full_name?.trim() || "Unnamed user"} ({person.email})
+        </span>
         <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(true)}>
           Edit name
         </Button>

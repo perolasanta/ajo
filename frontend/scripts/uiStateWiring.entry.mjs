@@ -942,3 +942,195 @@ test("Payroll detail warns admins that posting is reserved for treasurers", () =
     false,
   );
 });
+
+const batch7Policy = {
+  id: "pv2",
+  version: 2,
+  status: "proposed",
+  effective_from: "2027-01-01",
+  effective_to: null,
+  salary_basis: "net",
+  deduction_cap_bps: 7000,
+  max_active_loans: 1,
+  guarantors_required: 2,
+  min_savings_kobo: 100000,
+  loan_to_savings_multiple_x100: 300,
+  interest_method: "reducing_balance",
+  payroll_allocation_order: ["dues", "interest", "principal"],
+  confirmation_expiry_minutes: 1440,
+  otp_validity_seconds: 300,
+  cash_banking_days: 2,
+  dividend_frequency: "annual",
+  settings: {},
+  proposed_by: "u1",
+  proposed_by_name: "Ada Obi",
+  proposed_by_email: "ada@example.test",
+  approved_by_name: null,
+  approved_by_email: null,
+  created_at: "2026-12-01T10:00:00Z",
+};
+
+test("Settings history badges proposed and superseded versions with actor names", () => {
+  const { html } = renderPage(CooperativeSettingsPage, "/settings", {
+    data: {
+      session: { user_id: "u1", roles: ["admin"] },
+      "policy-versions": [
+        batch7Policy,
+        { ...batch7Policy, id: "pv1", version: 1, status: "superseded" },
+      ],
+      "settings-loan-products": [],
+      "effective-policy": { ...batch7Policy, version: 1, status: "approved" },
+    },
+  });
+  assert.match(html, /Proposed/);
+  assert.match(html, /Superseded/);
+  assert.match(html, /Ada Obi \(ada@example\.test\)/);
+  assert.match(html, /Unknown user/);
+});
+
+test("Settings approval warns the proposer with warning tokens and a scrollable table", () => {
+  globalThis.window.location.search = "?tab=approval";
+  try {
+    const { html, buttons } = renderPage(CooperativeSettingsPage, "/settings", {
+      data: {
+        session: { user_id: "u1", roles: ["admin"] },
+        "policy-versions": [batch7Policy],
+        "settings-loan-products": [],
+        "effective-policy": { ...batch7Policy, version: 1, status: "approved" },
+      },
+    });
+    assert.match(html, /You proposed this; another admin must approve\./);
+    assert.match(html, /bg-warning-soft/);
+    assert.match(html, /text-warning/);
+    assert.doesNotMatch(html, /amber-|emerald-|text-red-/);
+    assert.match(html, /overflow-x-auto/);
+    assert.match(html, /tabindex="0"/);
+    assert.match(html, /comparison table/);
+    assert.equal(
+      buttons.some((button) => button.text === "Approve"),
+      false,
+    );
+  } finally {
+    globalThis.window.location.search = "";
+  }
+});
+
+test("Staff directory formats names, badges status and stacks on small screens", () => {
+  const { html } = renderPage(StaffPage, "/staff", {
+    data: {
+      session: { user_id: "u1", roles: ["admin"] },
+      staff: {
+        items: [
+          {
+            user_id: "u2",
+            email: "bola@example.test",
+            full_name: "Bola Ade",
+            status: "active",
+            roles: ["officer"],
+            created_at: "2026-12-01T10:00:00Z",
+          },
+          {
+            user_id: "u3",
+            email: "chidi@example.test",
+            full_name: null,
+            status: "disabled",
+            roles: [],
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ],
+        total: 2,
+        page: 1,
+        page_size: 25,
+      },
+      "role-change-proposals": { items: [], total: 0, page: 1, page_size: 25 },
+    },
+  });
+  assert.match(html, /Bola Ade \(bola@example\.test\)/);
+  assert.match(html, /Unnamed user \(chidi@example\.test\)/);
+  assert.match(html, /Active/);
+  assert.match(html, /Disabled/);
+  assert.match(html, /md:hidden/);
+});
+
+test("Staff proposal hides approval from the proposer and never shows a raw target id", () => {
+  const { html, buttons } = renderPage(StaffPage, "/staff", {
+    data: {
+      session: { user_id: "u1", roles: ["admin"] },
+      staff: { items: [], total: 0, page: 1, page_size: 25 },
+      "role-change-proposals": {
+        items: [
+          {
+            proposal_id: "p1",
+            target_user_id: "target-uuid-123",
+            target_email: null,
+            proposer_user_id: "u1",
+            proposer_email: "ada@example.test",
+            proposer_display_name: "Ada Obi (ada@example.test)",
+            decided_by_display_name: null,
+            role: "admin",
+            action: "add",
+            reason: "Cover for leave",
+            status: "pending",
+            created_at: "2026-12-01T10:00:00Z",
+            expires_at: "2026-12-08T10:00:00Z",
+            decided_at: null,
+            decided_by: null,
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 25,
+      },
+    },
+  });
+  assert.match(html, /Unknown user/);
+  assert.doesNotMatch(html, /target-uuid-123/);
+  assert.match(html, /Ada Obi \(ada@example\.test\)/);
+  assert.match(html, /Pending/);
+  assert.match(html, /The proposer cannot approve\./);
+  assert.match(html, /text-warning/);
+  const approve = buttons.find((button) => button.text === "Approve");
+  assert.ok(approve, "approve action is rendered disabled for the proposer");
+  assert.equal(approve.disabled, true);
+});
+
+const batch7AuditEvent = {
+  event_id: "e1",
+  timestamp: "2026-12-01T10:00:00Z",
+  actor_id: "u2",
+  actor_display_name: "Bola Ade (bola@example.test)",
+  actor_role: "admin",
+  action: "policy_approved",
+  entity_type: "policy",
+  entity_id: "pv2",
+  safe_summary: { version: 2 },
+};
+
+test("Audit log shows verified chain, actor name and keyboard-operable rows", () => {
+  const { html } = renderPage(AuditPage, "/audit", {
+    data: {
+      session: { user_id: "u1", roles: ["auditor"] },
+      "audit-events": { items: [batch7AuditEvent], total: 1 },
+      "audit-verify": { ok: true, entries_checked: 42, first_broken_position: null },
+    },
+  });
+  assert.match(html, /Chain verified across 42 events\./);
+  assert.match(html, /bg-success-soft/);
+  assert.match(html, /Bola Ade \(bola@example\.test\)/);
+  assert.match(html, /aria-label="View audit event policy_approved"/);
+  assert.match(html, /scope="col"/);
+  assert.match(html, /md:hidden/);
+});
+
+test("Audit log shows a broken chain with danger tokens", () => {
+  const { html } = renderPage(AuditPage, "/audit", {
+    data: {
+      session: { user_id: "u1", roles: ["admin"] },
+      "audit-events": { items: [batch7AuditEvent], total: 1 },
+      "audit-verify": { ok: false, entries_checked: 42, first_broken_position: 7 },
+    },
+  });
+  assert.match(html, /Chain broken at position 7\./);
+  assert.match(html, /bg-danger-soft/);
+  assert.match(html, /text-danger/);
+});

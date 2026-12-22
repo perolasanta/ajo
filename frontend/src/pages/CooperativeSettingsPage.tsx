@@ -598,7 +598,7 @@ export default function CooperativeSettingsPage() {
                   />
                 </label>
               </div>
-              <div className="rounded-control bg-[#F7F5EF] p-3 text-sm">
+              <div className="rounded-control bg-bg p-3 text-sm">
                 <strong>Change summary</strong>
                 {changed.length ? (
                   <ul className="mt-2 list-disc pl-5">
@@ -877,7 +877,7 @@ export default function CooperativeSettingsPage() {
                   {versions[0].name} <span className="text-xs text-muted">{code}</span>
                 </h3>
                 {versions.map((item) => (
-                  <article key={item.id} className="mt-3 rounded-control bg-[#F7F5EF] p-3 text-sm">
+                  <article key={item.id} className="mt-3 rounded-control bg-bg p-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge>{item.status}</Badge>
                       <span>{versionStateLabel(item, new Date().toISOString().slice(0, 10))}</span>
@@ -1017,8 +1017,16 @@ function SettingsApprovalTab({
   return (
     <section className={card} aria-label="Settings proposals needing approval">
       <h2 className="font-serif text-xl font-semibold">Needs approval</h2>
-      {actionMessage && <p className="mt-3 text-sm text-emerald-700">{actionMessage}</p>}
-      {actionError && <p className="mt-3 text-sm text-red-700">{actionError}</p>}
+      {actionMessage && (
+        <p className="mt-3 text-sm text-success" role="status">
+          {actionMessage}
+        </p>
+      )}
+      {actionError && (
+        <p className="mt-3 text-sm text-danger" role="alert">
+          {actionError}
+        </p>
+      )}
       {policyError && (
         <div className="mt-3">
           <ErrorState
@@ -1128,27 +1136,34 @@ function ReviewPanel({
   const [decisionReason, setDecisionReason] = useState("");
   const summary = rows.map((row) => `${row.label}: ${row.current} → ${row.proposed}`).join("; ");
   return (
-    <article className="mt-4 rounded-control border-2 border-amber-300 bg-amber-50/50 p-4">
+    <article className="mt-4 rounded-control border-2 border-warning bg-warning-soft/50 p-4">
       <h3 className="font-semibold">{title}</h3>
       <p className="mt-1 text-sm">{comparisonLabel}</p>
-      <table className="mt-3 w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-border">
-            <th className="p-2">Label</th>
-            <th className="p-2">Current value</th>
-            <th className="p-2">Proposed value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key} className={row.changed ? "bg-amber-100" : ""}>
-              <td className="p-2">{row.label}</td>
-              <td className="p-2">{row.current}</td>
-              <td className="p-2 font-medium">{row.proposed}</td>
+      <div
+        className="mt-3 overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label={`${title} comparison table`}
+      >
+        <table className="w-full min-w-[520px] text-left text-sm">
+          <thead>
+            <tr className="border-b border-border">
+              <th className="p-2">Label</th>
+              <th className="p-2">Current value</th>
+              <th className="p-2">Proposed value</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.key} className={row.changed ? "bg-warning-soft" : ""}>
+                <td className="p-2">{row.label}</td>
+                <td className="p-2">{row.current}</td>
+                <td className="p-2 font-medium">{row.proposed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="mt-3 text-sm">
         <strong>Effective from:</strong> {effectiveFrom ? `${effectiveFrom} (WAT)` : "—"}
       </p>
@@ -1160,7 +1175,9 @@ function ReviewPanel({
         {proposedAt ? ` · ${displayWAT(proposedAt)}` : ""}
       </p>
       {isProposer ? (
-        <p className="mt-3 text-sm text-amber-900">You proposed this; another admin must approve</p>
+        <p className="mt-3 rounded-control bg-warning-soft p-3 text-sm text-warning">
+          You proposed this; another admin must approve.
+        </p>
       ) : canApprove ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <input
