@@ -698,7 +698,7 @@ export default function PayrollDetailPage() {
           </div>
         )}
         {session.data.roles.includes("admin") && data.status === "imported" && (
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-3 rounded-control bg-warning-soft p-3 text-sm text-warning">
             Posting is reserved for treasurers; administrators cannot post runs.
           </p>
         )}
@@ -722,12 +722,12 @@ export default function PayrollDetailPage() {
           </div>
         )}
         {actions.signOffBlockedBySelf && (
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-3 rounded-control bg-warning-soft p-3 text-sm text-warning">
             A different administrator must sign off because you imported or posted this run.
           </p>
         )}
         {actions.signOffBlockedMissingPoster && (
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-3 rounded-control bg-warning-soft p-3 text-sm text-warning">
             Sign-off is unavailable because the original importer or poster is not recorded.
           </p>
         )}
