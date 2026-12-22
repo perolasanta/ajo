@@ -336,11 +336,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Tests:** `npm run test:roles`, settings/staff tests  
 **Checklist:**
 
-- [ ] Verify admin-only access
-- [ ] Verify settings approval workflow
-- [ ] Verify staff role management
-- [ ] Verify audit log display with "Verify chain" status
-- [ ] Verify name format: "Full Name (email)"
+- [ ] NOT TRUE: admin-only access as a blanket rule — Staff is admin-only (frontend/src/pages/StaffPage.tsx:137, frontend/src/navigation.js:55) and Audit is admin/auditor (frontend/src/pages/AuditPage.tsx:76, frontend/src/navigation.js:54), but Settings admits officers and admins (frontend/src/pages/CooperativeSettingsPage.tsx:437, frontend/src/navigation.js:53), which docs/decisions.md §14 allows (officers propose, only admins approve); access left alone
+- [ ] CONFIRMED: settings approval workflow exists (frontend/src/pages/CooperativeSettingsPage.tsx:1010-1099, proposer blocked at :1159-1163), but the review panel uses hardcoded amber/emerald/red classes instead of warning/success/danger tokens (:1020-1021, :1131, :1144, :1163), its comparison table has no small-screen scroll region (:1135-1151), and `proposed`/`superseded` version statuses have no shared Badge variant (frontend/src/ui/Badge.tsx, used at CooperativeSettingsPage.tsx:882,931)
+- [ ] CONFIRMED: staff role management exists with maker-checker proposals (frontend/src/pages/StaffPage.tsx:506-580, proposer/target approve blocked at :511-512), but the proposer/target warning is muted text (:570-576), the highlighted proposal ring is hardcoded amber (:513), the staff table header is a hardcoded hex (:310), and `active`/`disabled` staff statuses have no shared Badge variant (frontend/src/ui/Badge.tsx, used at StaffPage.tsx:332,356)
+- [ ] CONFIRMED: audit log display with "Verify chain" exists (frontend/src/pages/AuditPage.tsx:82-110), but the verification result is plain unstyled text with no success/danger token or badge (:92-98), desktop event rows are mouse-only clickable `<tr>` elements with no keyboard access (:283), and the table header/row hover use hardcoded hexes (:192, :283)
+- [ ] CONFIRMED: name format gaps — staff directory shows name and email as separate spans and email alone when unnamed, not "Full Name (email)"/"Unnamed user (email)" (frontend/src/pages/StaffPage.tsx:601-605), and a role-change proposal target falls back to the raw target UUID when the API returns no target email (:522); NOT TRUE for audit/settings actor labels, which already arrive as "Full Name (email)" with email/"Unknown user" fallbacks from the API (backend/app/domains/auth/display_names.py:6-21, backend/app/domains/audit/reads.py:92-100) and settings history already formats admin "Full Name (email)" / officer name-only with "Unnamed user"/"Unknown user" fallbacks (frontend/src/settingsReview.mjs:108-111)
 
 ### Batch 8: Polish & Accessibility Pass
 
