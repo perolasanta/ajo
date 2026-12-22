@@ -68,6 +68,10 @@ const statuses = {
     Icon: AlertTriangle,
   },
   duplicate: { label: "Duplicate", className: "bg-warning-soft text-warning", Icon: Repeat2 },
+  proposed: { label: "Proposed", className: "bg-warning-soft text-warning", Icon: Clock },
+  superseded: { label: "Superseded", className: "bg-bg text-muted", Icon: Lock },
+  active: { label: "Active", className: "bg-success-soft text-success", Icon: Check },
+  disabled: { label: "Disabled", className: "bg-danger-soft text-danger", Icon: X },
 } as const;
 
 function humanizeStatus(status: string) {
