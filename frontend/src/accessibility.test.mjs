@@ -41,7 +41,10 @@ test("form errors are linked to their inputs and Field ids are unique", () => {
   assert.match(read("ui/Field.tsx"), /useId\(\)/);
   assert.match(read("pages/LoginPage.tsx"), /aria-describedby=\{error \? "login-error"/);
   assert.match(read("pages/LoginPage.tsx"), /aria-describedby=\{error \? "code-error"/);
-  assert.match(read("pages/AccountPage.tsx"), /aria-describedby=\{passwordValidationError \? "password-error"/);
+  assert.match(
+    read("pages/AccountPage.tsx"),
+    /aria-describedby=\{passwordValidationError \? "password-error"/,
+  );
 });
 
 test("dates keep the comma WAT format and money uses the shared formatter", () => {
