@@ -11,6 +11,7 @@ import { Card } from "../ui/Card";
 import { ErrorState } from "../ui/Feedback";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
+import { DateTime } from "../ui/Format";
 
 type Profile = {
   user_id: string;
@@ -28,13 +29,6 @@ type SessionSummary = {
 };
 type TelegramStatus = { linked: boolean };
 type LinkToken = { deep_link: string; expires_in_seconds: number };
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
 
 export default function AccountPage() {
   const client = useQueryClient();
@@ -297,8 +291,8 @@ export default function AccountPage() {
                       {item.this_device ? " · This device" : ""}
                     </p>
                     <p className="mt-1 text-sm text-muted">
-                      Created {formatDate(item.created_at)} · Last seen{" "}
-                      {formatDate(item.last_seen_at)}
+                      Created <DateTime value={item.created_at} /> · Last seen{" "}
+                      <DateTime value={item.last_seen_at} />
                     </p>
                   </div>
                   {!item.this_device && (

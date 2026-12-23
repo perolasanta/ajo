@@ -26,6 +26,7 @@ import { Button } from "../ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
+import { formatNaira } from "../lib";
 import {
   buildPolicyReviewRows,
   buildProductReviewRows,
@@ -883,8 +884,8 @@ export default function CooperativeSettingsPage() {
                       </span>
                     </div>
                     <p className="mt-1">
-                      ₦{(item.min_amount_kobo / 100).toLocaleString()}–₦
-                      {(item.max_amount_kobo / 100).toLocaleString()} · {item.min_tenor_months}–
+                      {formatNaira(item.min_amount_kobo)}–{formatNaira(item.max_amount_kobo)} ·{" "}
+                      {item.min_tenor_months}–
                       {item.max_tenor_months} months · {item.guarantors_required} guarantors
                     </p>
                     <p className="mt-1 text-xs text-muted">

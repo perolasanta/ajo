@@ -17,8 +17,7 @@ export function DateTime({ value }: { value: string | Date }) {
     timeStyle: "short",
     timeZone: "Africa/Lagos",
   })
-    .format(date)
-    .replace(",", "");
+    .format(date);
   return (
     <Tooltip content={date.toLocaleString()}>
       <time dateTime={date.toISOString()}>{absolute} WAT</time>

@@ -510,7 +510,10 @@ function DividendRunDetail({
             </table>
           </div>
           <p className="mt-3 text-sm text-muted">
-            Per-share rate: {perShareRate !== null ? `₦${perShareRate} per share` : "\u2014"}
+            Per-share rate:{" "}
+            {perShareRate !== null
+              ? `₦${Number(perShareRate).toLocaleString("en-NG", { minimumFractionDigits: 4, maximumFractionDigits: 4 })} per share`
+              : "\u2014"}
           </p>
         </Card>
       )}

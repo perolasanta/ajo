@@ -10,14 +10,9 @@ import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
+import { DateTime } from "../ui/Format";
 
 const pageSize = 25;
-function formatTimestamp(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(value),
-  );
-}
-
 function nextUtcDayStart(value: string): string | undefined {
   if (!value) return undefined;
   const date = new Date(`${value}T00:00:00Z`);
@@ -232,7 +227,9 @@ export default function AuditPage() {
                     <span className="font-medium">{event.action}</span>
                     <Badge>{event.entity_type}</Badge>
                   </div>
-                  <p className="mt-2 text-xs text-muted">{formatTimestamp(event.timestamp)}</p>
+                  <p className="mt-2 text-xs text-muted">
+                    <DateTime value={event.timestamp} />
+                  </p>
                   <p className="mt-2 text-xs text-muted">Actor: {event.actor_display_name}</p>
                   <p className="mt-2 text-sm">{summaryText(event)}</p>
                 </button>
@@ -276,7 +273,7 @@ export default function AuditPage() {
         {selected && (
           <dl className="space-y-3 text-sm">
             <Detail label="Event ID" value={selected.event_id} />
-            <Detail label="Timestamp" value={formatTimestamp(selected.timestamp)} />
+            <Detail label="Timestamp" value={<DateTime value={selected.timestamp} />} />
             <Detail label="Actor" value={selected.actor_display_name} />
             {selected.actor_id && <Detail label="Actor ID" value={selected.actor_id} />}
             <Detail label="Role" value={selected.actor_role ?? "—"} />
@@ -297,7 +294,7 @@ function EventRow({ event, onOpen }: { event: AuditEvent; onOpen: (event: AuditE
   return (
     <tr className="cursor-pointer hover:bg-[#F7F7F1]" onClick={() => onOpen(event)}>
       <td className="border-b border-border px-3 py-3 whitespace-nowrap">
-        {formatTimestamp(event.timestamp)}
+        <DateTime value={event.timestamp} />
       </td>
       <td className="border-b border-border px-3 py-3 font-medium">
         <button
@@ -322,7 +319,7 @@ function EventRow({ event, onOpen }: { event: AuditEvent; onOpen: (event: AuditE
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <dt className="text-xs uppercase tracking-[0.1em] text-muted">{label}</dt>
