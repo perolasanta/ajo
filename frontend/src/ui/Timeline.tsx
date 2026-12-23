@@ -20,7 +20,7 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
           {event.evidence && (
             <button
               type="button"
-              className="mt-2 inline-flex items-center gap-1 text-xs text-primary"
+              className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs text-primary sm:min-h-0"
               onClick={() => void navigator.clipboard?.writeText(event.evidence!)}
             >
               <Copy className="size-3" />

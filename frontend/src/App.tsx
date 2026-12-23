@@ -143,7 +143,7 @@ function Shell({
               to={target}
               onClick={closeDrawer}
               className={({ isActive }) =>
-                `flex min-h-10 items-center justify-between rounded-control px-3 text-sm text-white/85 transition hover:bg-white/10 ${isActive ? "bg-white/12 font-medium text-white" : ""}`
+                `flex min-h-11 items-center justify-between rounded-control px-3 text-sm text-white/85 transition hover:bg-white/10 lg:min-h-10 ${isActive ? "bg-white/12 font-medium text-white" : ""}`
               }
             >
               <span>{name}</span>
@@ -163,13 +163,13 @@ function Shell({
       {onLogout && (
         <button
           type="button"
-          className="mt-3 flex min-h-10 items-center rounded-control px-3 text-sm text-white/85 transition hover:bg-white/10"
+          className="mt-3 flex min-h-11 items-center rounded-control px-3 text-sm text-white/85 transition hover:bg-white/10 lg:min-h-10"
           onClick={() => {
             closeDrawer();
             onLogout();
           }}
         >
-          <LogOut className="mr-2 size-4" />
+          <LogOut className="mr-2 size-4" aria-hidden="true" />
           Log out
         </button>
       )}
@@ -197,7 +197,7 @@ function Shell({
                 aria-label={menuLabel}
                 aria-expanded={drawer}
               >
-                <Menu className="size-5" />
+                <Menu className="size-5" aria-hidden="true" />
                 {totalActionCount > 0 && (
                   <span
                     aria-hidden="true"
@@ -218,7 +218,7 @@ function Shell({
                     className="absolute right-3 top-3 grid size-11 place-items-center rounded-control text-white"
                     aria-label="Close navigation"
                   >
-                    <X className="size-5" />
+                    <X className="size-5" aria-hidden="true" />
                   </button>
                 </Dialog.Close>
                 {navigationContent}

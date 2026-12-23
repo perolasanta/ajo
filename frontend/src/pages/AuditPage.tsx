@@ -302,7 +302,7 @@ function EventRow({ event, onOpen }: { event: AuditEvent; onOpen: (event: AuditE
       <td className="border-b border-border px-3 py-3 font-medium">
         <button
           type="button"
-          className="text-left font-medium text-primary underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center text-left font-medium text-primary underline-offset-2 hover:underline sm:min-h-0"
           aria-label={`View audit event ${event.action}`}
           onClick={() => onOpen(event)}
         >

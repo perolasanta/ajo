@@ -36,8 +36,11 @@ export function Dialog({
                 </DialogPrimitive.Description>
               )}
             </div>
-            <DialogPrimitive.Close className="rounded-control p-1 text-muted" aria-label="Close">
-              <X className="size-5" />
+            <DialogPrimitive.Close
+              className="grid size-11 shrink-0 place-items-center rounded-control text-muted"
+              aria-label="Close"
+            >
+              <X className="size-5" aria-hidden="true" />
             </DialogPrimitive.Close>
           </div>
           <div className="mt-5">{children}</div>
@@ -127,7 +130,7 @@ export function WhyPopover({ label = "Why?", steps }: { label?: string; steps: s
       trigger={
         <button
           type="button"
-          className="text-sm font-medium text-primary underline underline-offset-2"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-2 sm:min-h-0"
         >
           {label}
         </button>

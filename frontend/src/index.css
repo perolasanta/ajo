@@ -78,6 +78,9 @@ textarea {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+.bg-sidebar :focus-visible {
+  outline-color: var(--color-gold);
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
