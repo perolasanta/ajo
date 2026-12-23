@@ -94,10 +94,17 @@ export default function LoginPage() {
             </label>
             <label className="block text-sm font-medium">
               Password
-              <Input required name="password" type="password" autoComplete="current-password" />
+              <Input
+                required
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "login-error" : undefined}
+              />
             </label>
             {error && (
-              <p role="alert" className="text-sm text-danger">
+              <p id="login-error" role="alert" className="text-sm text-danger">
                 {error}
               </p>
             )}
@@ -173,9 +180,11 @@ function CodeForm({
         value={code}
         onChange={(event) => setCode(event.target.value)}
         aria-label="Six digit verification code"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "code-error" : undefined}
       />
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p id="code-error" role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

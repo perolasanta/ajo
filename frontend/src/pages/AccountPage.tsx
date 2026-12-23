@@ -205,6 +205,8 @@ export default function AccountPage() {
             <Input
               required
               name="new_password"
+              aria-invalid={passwordValidationError ? true : undefined}
+              aria-describedby={passwordValidationError ? "password-error" : undefined}
               type="password"
               autoComplete="new-password"
               minLength={12}
@@ -217,6 +219,8 @@ export default function AccountPage() {
             <Input
               required
               name="confirm_password"
+              aria-invalid={passwordValidationError ? true : undefined}
+              aria-describedby={passwordValidationError ? "password-error" : undefined}
               type="password"
               autoComplete="new-password"
               minLength={12}
@@ -230,7 +234,7 @@ export default function AccountPage() {
             </p>
           )}
           {passwordValidationError && (
-            <p role="alert" className="text-sm text-danger">
+            <p id="password-error" role="alert" className="text-sm text-danger">
               {passwordValidationError}
             </p>
           )}
