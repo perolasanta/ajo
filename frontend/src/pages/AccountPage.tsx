@@ -230,12 +230,12 @@ export default function AccountPage() {
             </p>
           )}
           {passwordValidationError && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {passwordValidationError}
             </p>
           )}
           {changePassword.isError && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {changePassword.error instanceof Error &&
               "status" in changePassword.error &&
               changePassword.error.status === 429
@@ -311,7 +311,7 @@ export default function AccountPage() {
             </ul>
           )}
           {(revokeSession.isError || revokeOthers.isError) && (
-            <p role="alert" className="mt-3 text-sm text-red-800">
+            <p role="alert" className="mt-3 text-sm text-danger">
               Unable to revoke the selected session. Refresh and try again.
             </p>
           )}
@@ -360,7 +360,7 @@ export default function AccountPage() {
                 </p>
               )}
               {(createLink.isError || disconnectTelegram.isError) && (
-                <p role="alert" className="mt-3 text-sm text-red-800">
+                <p role="alert" className="mt-3 text-sm text-danger">
                   Unable to update Telegram connection. Please try again.
                 </p>
               )}

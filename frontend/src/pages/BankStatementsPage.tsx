@@ -61,7 +61,7 @@ function StatementRowsSkeleton() {
 function PreviewIssues({ preview }: { preview: BankStatementPreview }) {
   if (!preview.errors.length) return null;
   return (
-    <div className="mt-3 rounded-control border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+    <div className="mt-3 rounded-control border border-warning/40 bg-warning-soft p-3 text-sm text-warning">
       <p className="font-medium">Some CSV rows need attention</p>
       <ul className="mt-1 list-disc pl-5">
         {preview.errors.map((issue, index) => (
@@ -344,7 +344,7 @@ export default function BankStatementsPage() {
           </p>
         )}
         {preview?.duplicate_file && (
-          <p className="mt-3 text-sm text-amber-900" role="status">
+          <p className="mt-3 text-sm text-warning" role="status">
             This file has already been imported. It will not be imported again.
           </p>
         )}

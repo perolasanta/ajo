@@ -661,7 +661,7 @@ function Actions({
   return (
     <div className="space-y-5">
       {focused && (
-        <Card className="border-2 border-amber-400">
+        <Card className="border-2 border-warning">
           <h2 className="font-semibold">Pending withdrawal request</h2>
           <p className="mt-2">
             <Money kobo={focused.amount_kobo} /> · Requested by {focused.requester_name}
@@ -674,7 +674,7 @@ function Actions({
       <p role="alert" className="text-sm text-danger">
         {error}
       </p>
-      <p role="status" className="text-sm text-green-700">
+      <p role="status" className="text-sm text-success">
         {success}
       </p>
       <section className="grid gap-4 md:grid-cols-2">
@@ -784,7 +784,7 @@ function Actions({
             {requests.data?.items.map((item) => (
               <li
                 key={item.id}
-                className={`space-y-2 py-3 ${focusedId === item.id ? "rounded border-2 border-amber-400 bg-amber-50 p-3" : ""}`}
+                className={`space-y-2 py-3 ${focusedId === item.id ? "rounded border-2 border-warning bg-warning-soft p-3" : ""}`}
               >
                 <p>
                   <Badge>{item.status}</Badge> · <Money kobo={item.amount_kobo} /> ·{" "}

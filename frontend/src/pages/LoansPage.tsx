@@ -189,7 +189,7 @@ export default function LoansPage() {
                       header: "Action",
                       role: "meta",
                       render: () => (
-                        <span className="font-medium text-amber-800">Needs my action</span>
+                        <span className="font-medium text-warning">Needs my action</span>
                       ),
                     },
                     ...loanColumns,

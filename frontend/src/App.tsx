@@ -233,7 +233,7 @@ function Shell({
           {notice && (
             <p
               role="status"
-              className="mb-4 rounded-control bg-amber-50 p-3 text-sm text-amber-950"
+              className="mb-4 rounded-control bg-warning-soft p-3 text-sm text-warning"
             >
               {notice}
             </p>

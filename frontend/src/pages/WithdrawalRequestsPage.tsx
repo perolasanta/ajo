@@ -107,7 +107,7 @@ export default function WithdrawalRequestsPage() {
         />
       )}
       {officer && (
-        <p className="rounded-control bg-amber-50 p-3 text-sm text-amber-950">
+        <p className="rounded-control bg-warning-soft p-3 text-sm text-warning">
           Officers can review pending requests; only a treasurer may approve or reject them.
         </p>
       )}
