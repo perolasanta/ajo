@@ -27,7 +27,7 @@ const statuses = {
   ready: { label: "Ready", className: "bg-info-soft text-info", Icon: CircleArrowRight },
   disbursed: { label: "Disbursed", className: "bg-primary-soft text-primary", Icon: Banknote },
   repaying: { label: "Repaying", className: "bg-primary-soft text-primary", Icon: Repeat2 },
-  closed: { label: "Closed", className: "bg-stone-200 text-stone-700", Icon: Lock },
+  closed: { label: "Closed", className: "bg-bg text-muted", Icon: Lock },
   disputed: { label: "Disputed", className: "bg-danger-soft text-danger", Icon: AlertTriangle },
   expired: { label: "Expired", className: "bg-bg text-muted", Icon: TimerOff },
   pending: { label: "Pending", className: "bg-warning-soft text-warning", Icon: Clock },

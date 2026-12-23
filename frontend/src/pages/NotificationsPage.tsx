@@ -54,7 +54,7 @@ export default function NotificationsPage() {
           <>
             <p className="mt-3">{status.data.linked ? "Connected" : "Not connected"}</p>
             {create.isError && (
-              <p role="alert" className="mt-3 text-red-800">
+              <p role="alert" className="mt-3 text-danger">
                 Unable to create a connection link. Please try again.
               </p>
             )}
@@ -88,7 +88,7 @@ export default function NotificationsPage() {
               )}
             </div>
             {disconnect.isError && (
-              <p role="alert" className="mt-3 text-red-800">
+              <p role="alert" className="mt-3 text-danger">
                 Unable to disconnect Telegram. Please try again.
               </p>
             )}

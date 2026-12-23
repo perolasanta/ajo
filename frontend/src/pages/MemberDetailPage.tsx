@@ -306,15 +306,15 @@ function Statement({
             Shares balance: <Money kobo={query?.shares_balance_kobo ?? 0} />
           </span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Member statement table">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="p-3">Date received</th>
-                <th className="p-3">Recorded at</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Amount</th>
-                <th className="p-3">Running balance</th>
+                <th scope="col" className="p-3">Date received</th>
+                <th scope="col" className="p-3">Recorded at</th>
+                <th scope="col" className="p-3">Type</th>
+                <th scope="col" className="p-3">Amount</th>
+                <th scope="col" className="p-3">Running balance</th>
               </tr>
             </thead>
             <tbody>
@@ -363,15 +363,15 @@ function Loans({ query, isPending, isError, refetch, page, setPage }: TabProps<M
       pageSize={query?.page_size ?? 25}
     >
       <Card>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Member loans table">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="p-3">Application</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Principal</th>
-                <th className="p-3">Outstanding</th>
-                <th className="p-3">Next instalment</th>
+                <th scope="col" className="p-3">Application</th>
+                <th scope="col" className="p-3">Status</th>
+                <th scope="col" className="p-3">Principal</th>
+                <th scope="col" className="p-3">Outstanding</th>
+                <th scope="col" className="p-3">Next instalment</th>
               </tr>
             </thead>
             <tbody>
@@ -444,13 +444,13 @@ function Activity({
       pageSize={query?.page_size ?? 25}
     >
       <Card>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Member activity table">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="p-3">Time</th>
-                <th className="p-3">Action</th>
-                <th className="p-3">Actor</th>
+                <th scope="col" className="p-3">Time</th>
+                <th scope="col" className="p-3">Action</th>
+                <th scope="col" className="p-3">Actor</th>
               </tr>
             </thead>
             <tbody>
@@ -661,7 +661,7 @@ function Actions({
   return (
     <div className="space-y-5">
       {focused && (
-        <Card className="border-2 border-amber-400">
+        <Card className="border-2 border-warning">
           <h2 className="font-semibold">Pending withdrawal request</h2>
           <p className="mt-2">
             <Money kobo={focused.amount_kobo} /> · Requested by {focused.requester_name}
@@ -674,7 +674,7 @@ function Actions({
       <p role="alert" className="text-sm text-danger">
         {error}
       </p>
-      <p role="status" className="text-sm text-green-700">
+      <p role="status" className="text-sm text-success">
         {success}
       </p>
       <section className="grid gap-4 md:grid-cols-2">
@@ -784,7 +784,7 @@ function Actions({
             {requests.data?.items.map((item) => (
               <li
                 key={item.id}
-                className={`space-y-2 py-3 ${focusedId === item.id ? "rounded border-2 border-amber-400 bg-amber-50 p-3" : ""}`}
+                className={`space-y-2 py-3 ${focusedId === item.id ? "rounded border-2 border-warning bg-warning-soft p-3" : ""}`}
               >
                 <p>
                   <Badge>{item.status}</Badge> · <Money kobo={item.amount_kobo} /> ·{" "}

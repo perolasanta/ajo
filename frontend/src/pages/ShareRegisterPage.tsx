@@ -94,14 +94,14 @@ export default function ShareRegisterPage() {
       )}
       {register.data && register.data.items.length > 0 && (
         <Card>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Share register table">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="p-3">Member</th>
-                  <th className="p-3">Shares held</th>
-                  <th className="p-3">Value at current price</th>
-                  <th className="p-3">Last purchase</th>
+                  <th scope="col" className="p-3">Member</th>
+                  <th scope="col" className="p-3">Shares held</th>
+                  <th scope="col" className="p-3">Value at current price</th>
+                  <th scope="col" className="p-3">Last purchase</th>
                 </tr>
               </thead>
               <tbody>

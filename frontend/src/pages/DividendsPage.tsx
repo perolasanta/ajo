@@ -248,14 +248,14 @@ function DividendRunList({ roles }: { roles: string[] }) {
       )}
       {runs.data && items.length > 0 && (
         <Card>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Dividend runs table">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Year</th>
-                  <th className="p-3">Pool</th>
-                  <th className="p-3">Record date</th>
+                  <th scope="col" className="p-3">Status</th>
+                  <th scope="col" className="p-3">Year</th>
+                  <th scope="col" className="p-3">Pool</th>
+                  <th scope="col" className="p-3">Record date</th>
                 </tr>
               </thead>
               <tbody>
@@ -478,13 +478,13 @@ function DividendRunDetail({
         <EmptyState title="No allocations" detail="This run has no allocated dividend lines." />
       ) : (
         <Card>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Dividend allocations table">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="p-3">Member</th>
-                  <th className="p-3">Shares</th>
-                  <th className="p-3">Dividend</th>
+                  <th scope="col" className="p-3">Member</th>
+                  <th scope="col" className="p-3">Shares</th>
+                  <th scope="col" className="p-3">Dividend</th>
                 </tr>
               </thead>
               <tbody>
@@ -510,7 +510,10 @@ function DividendRunDetail({
             </table>
           </div>
           <p className="mt-3 text-sm text-muted">
-            Per-share rate: {perShareRate !== null ? `₦${perShareRate} per share` : "\u2014"}
+            Per-share rate:{" "}
+            {perShareRate !== null
+              ? `₦${Number(perShareRate).toLocaleString("en-NG", { minimumFractionDigits: 4, maximumFractionDigits: 4 })} per share`
+              : "\u2014"}
           </p>
         </Card>
       )}

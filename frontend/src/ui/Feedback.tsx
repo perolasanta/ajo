@@ -89,11 +89,16 @@ export function Toast({ message, onDismiss }: { message: string; onDismiss?: () 
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <CheckCircle2 className="size-5 text-success" />
+      <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden="true" />
       {message}
       {onDismiss && (
-        <button className="ml-2 p-1" onClick={onDismiss} aria-label="Dismiss notification">
-          <X className="size-4" />
+        <button
+          type="button"
+          className="ml-2 grid size-11 shrink-0 place-items-center rounded-control"
+          onClick={onDismiss}
+          aria-label="Dismiss notification"
+        >
+          <X className="size-4" aria-hidden="true" />
         </button>
       )}
     </div>

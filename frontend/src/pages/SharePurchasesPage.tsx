@@ -237,10 +237,9 @@ export default function SharePurchasesPage() {
           retry={() => void summary.refetch()}
         />
       )}
-      <div className="flex gap-2" role="tablist" aria-label="Share purchase views">
+      <div className="flex gap-2" role="group" aria-label="Share purchase views">
         <Button
-          role="tab"
-          aria-selected={mine === "needed"}
+          aria-pressed={mine === "needed"}
           variant={mine === "needed" ? "primary" : "secondary"}
           onClick={() => {
             userSelected.current = true;
@@ -250,8 +249,7 @@ export default function SharePurchasesPage() {
           Needs my action{count ? ` (${count})` : ""}
         </Button>
         <Button
-          role="tab"
-          aria-selected={mine === "all"}
+          aria-pressed={mine === "all"}
           variant={mine === "all" ? "primary" : "secondary"}
           onClick={() => {
             userSelected.current = true;
@@ -277,16 +275,16 @@ export default function SharePurchasesPage() {
       )}
       {purchases.data && purchases.data.items.length > 0 && (
         <Card>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Share purchases table">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="p-3">Member</th>
-                  <th className="p-3">Shares</th>
-                  <th className="p-3">Amount</th>
-                  <th className="p-3">Requester</th>
-                  <th className="p-3">Requested</th>
-                  <th className="p-3">Status / action</th>
+                  <th scope="col" className="p-3">Member</th>
+                  <th scope="col" className="p-3">Shares</th>
+                  <th scope="col" className="p-3">Amount</th>
+                  <th scope="col" className="p-3">Requester</th>
+                  <th scope="col" className="p-3">Requested</th>
+                  <th scope="col" className="p-3">Status / action</th>
                 </tr>
               </thead>
               <tbody>

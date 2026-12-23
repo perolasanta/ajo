@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, PropsWithChildren } from "react";
 import { cn } from "../lib";
 
 const buttonStyles = cva(
-  "inline-flex h-10 items-center justify-center gap-2 rounded-control px-4 font-semibold transition duration-150 ease-out disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-muted max-sm:min-h-11",
+  "inline-flex h-10 items-center justify-center gap-2 rounded-control px-4 font-semibold transition duration-150 ease-out disabled:cursor-not-allowed disabled:bg-bg disabled:text-muted max-sm:min-h-11",
   {
     variants: {
       variant: {

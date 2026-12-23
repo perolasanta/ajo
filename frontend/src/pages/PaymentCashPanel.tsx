@@ -163,7 +163,7 @@ export function PaymentCashPanel({ roles, userId }: { roles: string[]; userId: s
       )}
 
       {success && (
-        <p className="text-sm text-green-700" role="status">
+        <p className="text-sm text-success" role="status">
           {success}
         </p>
       )}

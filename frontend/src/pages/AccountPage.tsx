@@ -11,6 +11,7 @@ import { Card } from "../ui/Card";
 import { ErrorState } from "../ui/Feedback";
 import { Input } from "../ui/Input";
 import { PageHeader } from "../ui/PageHeader";
+import { DateTime } from "../ui/Format";
 
 type Profile = {
   user_id: string;
@@ -28,13 +29,6 @@ type SessionSummary = {
 };
 type TelegramStatus = { linked: boolean };
 type LinkToken = { deep_link: string; expires_in_seconds: number };
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
 
 export default function AccountPage() {
   const client = useQueryClient();
@@ -205,6 +199,8 @@ export default function AccountPage() {
             <Input
               required
               name="new_password"
+              aria-invalid={passwordValidationError ? true : undefined}
+              aria-describedby={passwordValidationError ? "password-error" : undefined}
               type="password"
               autoComplete="new-password"
               minLength={12}
@@ -217,6 +213,8 @@ export default function AccountPage() {
             <Input
               required
               name="confirm_password"
+              aria-invalid={passwordValidationError ? true : undefined}
+              aria-describedby={passwordValidationError ? "password-error" : undefined}
               type="password"
               autoComplete="new-password"
               minLength={12}
@@ -230,12 +228,12 @@ export default function AccountPage() {
             </p>
           )}
           {passwordValidationError && (
-            <p role="alert" className="text-sm text-red-800">
+            <p id="password-error" role="alert" className="text-sm text-danger">
               {passwordValidationError}
             </p>
           )}
           {changePassword.isError && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {changePassword.error instanceof Error &&
               "status" in changePassword.error &&
               changePassword.error.status === 429
@@ -293,8 +291,8 @@ export default function AccountPage() {
                       {item.this_device ? " · This device" : ""}
                     </p>
                     <p className="mt-1 text-sm text-muted">
-                      Created {formatDate(item.created_at)} · Last seen{" "}
-                      {formatDate(item.last_seen_at)}
+                      Created <DateTime value={item.created_at} /> · Last seen{" "}
+                      <DateTime value={item.last_seen_at} />
                     </p>
                   </div>
                   {!item.this_device && (
@@ -311,7 +309,7 @@ export default function AccountPage() {
             </ul>
           )}
           {(revokeSession.isError || revokeOthers.isError) && (
-            <p role="alert" className="mt-3 text-sm text-red-800">
+            <p role="alert" className="mt-3 text-sm text-danger">
               Unable to revoke the selected session. Refresh and try again.
             </p>
           )}
@@ -360,7 +358,7 @@ export default function AccountPage() {
                 </p>
               )}
               {(createLink.isError || disconnectTelegram.isError) && (
-                <p role="alert" className="mt-3 text-sm text-red-800">
+                <p role="alert" className="mt-3 text-sm text-danger">
                   Unable to update Telegram connection. Please try again.
                 </p>
               )}

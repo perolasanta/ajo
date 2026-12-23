@@ -107,10 +107,9 @@ export default function LoansPage() {
         )}
       </PageHeader>
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex gap-2" role="tablist" aria-label="Loan list view">
+        <div className="flex gap-2" role="group" aria-label="Loan list view">
           <Button
-            role="tab"
-            aria-selected={action === "needed"}
+            aria-pressed={action === "needed"}
             variant={action === "needed" ? "primary" : "secondary"}
             onClick={() => {
               userSelectedActionTab.current = true;
@@ -122,8 +121,7 @@ export default function LoansPage() {
             Needs my action{actionCount ? ` (${actionCount})` : ""}
           </Button>
           <Button
-            role="tab"
-            aria-selected={!action}
+            aria-pressed={!action}
             variant={!action ? "primary" : "secondary"}
             onClick={() => {
               userSelectedActionTab.current = true;
@@ -189,7 +187,7 @@ export default function LoansPage() {
                       header: "Action",
                       role: "meta",
                       render: () => (
-                        <span className="font-medium text-amber-800">Needs my action</span>
+                        <span className="font-medium text-warning">Needs my action</span>
                       ),
                     },
                     ...loanColumns,

@@ -26,6 +26,7 @@ import { Button } from "../ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
+import { formatNaira } from "../lib";
 import {
   buildPolicyReviewRows,
   buildProductReviewRows,
@@ -451,26 +452,23 @@ export default function CooperativeSettingsPage() {
   return (
     <>
       <PageHeader title="Cooperative settings" breadcrumb="Policies and loan products" />
-      <div className="mb-5 flex gap-2" role="tablist" aria-label="Settings sections">
+      <div className="mb-5 flex gap-2" role="group" aria-label="Settings sections">
         <Button
-          role="tab"
-          aria-selected={tab === "policy"}
+          aria-pressed={tab === "policy"}
           variant={tab === "policy" ? "primary" : "secondary"}
           onClick={() => setTab("policy")}
         >
           Policies
         </Button>
         <Button
-          role="tab"
-          aria-selected={tab === "approval"}
+          aria-pressed={tab === "approval"}
           variant={tab === "approval" ? "primary" : "secondary"}
           onClick={() => setTab("approval")}
         >
           Needs approval{settingsActionCount ? ` (${settingsActionCount})` : ""}
         </Button>
         <Button
-          role="tab"
-          aria-selected={tab === "products"}
+          aria-pressed={tab === "products"}
           variant={tab === "products" ? "primary" : "secondary"}
           onClick={() => setTab("products")}
         >
@@ -886,8 +884,8 @@ export default function CooperativeSettingsPage() {
                       </span>
                     </div>
                     <p className="mt-1">
-                      ₦{(item.min_amount_kobo / 100).toLocaleString()}–₦
-                      {(item.max_amount_kobo / 100).toLocaleString()} · {item.min_tenor_months}–
+                      {formatNaira(item.min_amount_kobo)}–{formatNaira(item.max_amount_kobo)} ·{" "}
+                      {item.min_tenor_months}–
                       {item.max_tenor_months} months · {item.guarantors_required} guarantors
                     </p>
                     <p className="mt-1 text-xs text-muted">
@@ -1148,9 +1146,9 @@ function ReviewPanel({
         <table className="w-full min-w-[520px] text-left text-sm">
           <thead>
             <tr className="border-b border-border">
-              <th className="p-2">Label</th>
-              <th className="p-2">Current value</th>
-              <th className="p-2">Proposed value</th>
+              <th scope="col" className="p-2">Label</th>
+              <th scope="col" className="p-2">Current value</th>
+              <th scope="col" className="p-2">Proposed value</th>
             </tr>
           </thead>
           <tbody>

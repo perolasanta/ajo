@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import {
   cloneElement,
+  useId,
   isValidElement,
   type PropsWithChildren,
   type ReactElement,
@@ -19,7 +20,8 @@ export function Field({
   error,
   children,
 }: PropsWithChildren<{ label: string; helper?: ReactNode; error?: ReactNode }>) {
-  const id = label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const uid = useId().replace(/[^a-zA-Z0-9]+/g, "");
+  const id = `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${uid}`;
   const descriptionId = `${id}-${error ? "error" : "helper"}`;
   const control = isValidElement<FieldControlProps>(children)
     ? cloneElement(children as ReactElement<FieldControlProps>, {
