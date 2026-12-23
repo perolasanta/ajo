@@ -306,15 +306,15 @@ function Statement({
             Shares balance: <Money kobo={query?.shares_balance_kobo ?? 0} />
           </span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Member statement table">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="p-3">Date received</th>
-                <th className="p-3">Recorded at</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Amount</th>
-                <th className="p-3">Running balance</th>
+                <th scope="col" className="p-3">Date received</th>
+                <th scope="col" className="p-3">Recorded at</th>
+                <th scope="col" className="p-3">Type</th>
+                <th scope="col" className="p-3">Amount</th>
+                <th scope="col" className="p-3">Running balance</th>
               </tr>
             </thead>
             <tbody>
@@ -363,15 +363,15 @@ function Loans({ query, isPending, isError, refetch, page, setPage }: TabProps<M
       pageSize={query?.page_size ?? 25}
     >
       <Card>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Member loans table">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="p-3">Application</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Principal</th>
-                <th className="p-3">Outstanding</th>
-                <th className="p-3">Next instalment</th>
+                <th scope="col" className="p-3">Application</th>
+                <th scope="col" className="p-3">Status</th>
+                <th scope="col" className="p-3">Principal</th>
+                <th scope="col" className="p-3">Outstanding</th>
+                <th scope="col" className="p-3">Next instalment</th>
               </tr>
             </thead>
             <tbody>
@@ -444,13 +444,13 @@ function Activity({
       pageSize={query?.page_size ?? 25}
     >
       <Card>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Member activity table">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="p-3">Time</th>
-                <th className="p-3">Action</th>
-                <th className="p-3">Actor</th>
+                <th scope="col" className="p-3">Time</th>
+                <th scope="col" className="p-3">Action</th>
+                <th scope="col" className="p-3">Actor</th>
               </tr>
             </thead>
             <tbody>

@@ -187,7 +187,7 @@ export default function AuditPage() {
       {events.length > 0 && (
         <>
           <div className="overflow-hidden rounded-card border border-border bg-surface">
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Audit events table">
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#FAF9F6] text-[11px] uppercase tracking-[0.12em] text-muted">
                   <tr>

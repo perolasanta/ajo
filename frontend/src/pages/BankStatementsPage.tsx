@@ -355,15 +355,15 @@ export default function BankStatementsPage() {
             </p>
             {!importResult && <PreviewIssues preview={preview} />}
             {preview.preview.length > 0 && (
-              <div className="mt-3 overflow-x-auto">
+              <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Bank statement preview table">
                 <table className="w-full min-w-[40rem] text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-muted">
-                      <th className="py-2 pr-3">CSV row</th>
-                      <th className="py-2 pr-3">Date</th>
-                      <th className="py-2 pr-3">Narration</th>
-                      <th className="py-2 pr-3">Credit</th>
-                      <th className="py-2 pr-3">Debit</th>
+                      <th scope="col" className="py-2 pr-3">CSV row</th>
+                      <th scope="col" className="py-2 pr-3">Date</th>
+                      <th scope="col" className="py-2 pr-3">Narration</th>
+                      <th scope="col" className="py-2 pr-3">Credit</th>
+                      <th scope="col" className="py-2 pr-3">Debit</th>
                     </tr>
                   </thead>
                   <tbody>

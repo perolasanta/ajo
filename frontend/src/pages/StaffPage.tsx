@@ -305,14 +305,14 @@ export default function StaffPage() {
         )}
         {staff.data && staff.data.items.length > 0 && (
           <div className="overflow-hidden rounded-card border border-border bg-surface">
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Staff directory table">
               <table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="border-b border-border bg-[#FAF9F6] text-[11px] uppercase tracking-[0.12em] text-muted">
                   <tr>
-                    <th className="px-4 py-3">Staff member</th>
-                    <th className="px-4 py-3">Roles</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Created</th>
+                    <th scope="col" className="px-4 py-3">Staff member</th>
+                    <th scope="col" className="px-4 py-3">Roles</th>
+                    <th scope="col" className="px-4 py-3">Status</th>
+                    <th scope="col" className="px-4 py-3">Created</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -1146,9 +1146,9 @@ function ReviewPanel({
         <table className="w-full min-w-[520px] text-left text-sm">
           <thead>
             <tr className="border-b border-border">
-              <th className="p-2">Label</th>
-              <th className="p-2">Current value</th>
-              <th className="p-2">Proposed value</th>
+              <th scope="col" className="p-2">Label</th>
+              <th scope="col" className="p-2">Current value</th>
+              <th scope="col" className="p-2">Proposed value</th>
             </tr>
           </thead>
           <tbody>
