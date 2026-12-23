@@ -142,7 +142,7 @@
 
 ### Findings
 
-**Money Display:** DESIGN.md specifies `₦` with 2 decimals and thousands separators. UNCLEAR: the formatter is correct (frontend/src/lib.ts:2-7, frontend/src/ui/Format.tsx:5-11), but pages bypass it (frontend/src/pages/WithdrawalRequestsPage.tsx:91).
+**Money Display:** DESIGN.md specifies `₦` with 2 decimals and thousands separators. CONFIRMED: the formatter is correct (frontend/src/lib.ts:2-7, frontend/src/ui/Format.tsx:4-11) and WithdrawalRequestsPage now uses it, but CooperativeSettingsPage.tsx:889-890 renders kobo/100 with toLocaleString (no decimals) and DividendsPage.tsx:513 interpolates a raw per-share rate.
 
 **Date Display:** DESIGN.md specifies `"24 Oct 2026, 14:05 WAT"`. NOT TRUE: frontend/src/ui/Format.tsx:15-19 strips the comma before appending WAT.
 
@@ -151,7 +151,7 @@
 - Staff/audit/role-changes: `Full Name (email)` or email fallback
 - Disbursement/payroll actor labels: full name only, `Unnamed user` for existing unnamed user, `Unknown user` when absent
 - Member displays: role-dependent (committee sees only name; treasurer sees name + balances; etc.)
-- **Risk:** UNCLEAR: fallbacks exist in frontend/src/settingsReview.mjs:109 and frontend/src/dividendsPolicy.mjs:60-62, but frontend/src/pages/PayrollDetailPage.tsx:979 only handles an absent name.
+- **Risk:** NOT TRUE: the payroll API already supplies Unnamed user/Unknown user (backend/app/domains/payroll/service.py:341-353), so PayrollDetailPage.tsx:992,1006,1021 only needs the absent-actor fallback; settings/dividends fallbacks also exist.
 
 ---
 
@@ -173,7 +173,7 @@
 | ----------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | Wide tables on mobile                     | HIGH   | Test each table page at 320px                                                                                     |
 | Focus visible on all interactive elements | MEDIUM | Audit all buttons/links                                                                                           |
-| ARIA labels on icon-only buttons          | MEDIUM | UNCLEAR (labelled at frontend/src/ui/Overlay.tsx:39, but icon buttons across pages were not exhaustively checked) |
+| ARIA labels on icon-only buttons          | MEDIUM | CONFIRMED in part: icon-only buttons are labelled (App.tsx:197,219; ui/Overlay.tsx:39; ui/Feedback.tsx:95), but list-view toggles misuse tab/tablist roles without tabpanels or arrow-key handling (LoansPage.tsx:110-125 and 7 other pages), and decorative icons in shared components lack aria-hidden |
 | Color contrast (WCAG AA)                  | HIGH   | Run contrast audit                                                                                                |
 | Keyboard tab order                        | MEDIUM | Manual test or audit script                                                                                       |
 | Form error messages linked to inputs      | MEDIUM | CONFIRMED (frontend/src/ui/Field.tsx:20-25 sets aria-invalid/aria-describedby; :37 adds role="alert")             |
@@ -259,9 +259,9 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 - [x] DONE — verified @theme tokens in frontend/src/index.css:6-35; border value differs from DESIGN.md:15 and was left unchanged
 - [x] DONE — Button variants tokenized (hover colour + 4px grid spacing) in frontend/src/ui/Button.tsx
 - [x] DONE — Badge status variants are token-based; count pills belong to navigation (later batch)
-- [ ] Audit Table ResponsiveTable usage
+- [ ] CONFIRMED: raw tables scroll horizontally instead of ResponsiveTable in BankStatementsPage.tsx:358, DividendsPage.tsx:251,481, MemberDetailPage.tsx:309,366,447, SharePurchasesPage.tsx:280, ShareRegisterPage.tsx:97 (AuditPage.tsx:195/StaffPage.tsx:308 hide the table below md); scroll regions are not keyboard-focusable or labelled
 - [x] DONE — NOT TRUE: list pages already use shared EmptyState (see section 2)
-- [ ] Audit loading skeletons on all async pages
+- [x] DONE — NOT TRUE: shared Skeleton/ListSkeleton already used across async pages (21 page files import it, e.g. DashboardPage.tsx:21, PayrollDetailPage.tsx:279); no page shows bare loading text for its main fetch
 
 ### Batch 2: Navigation & Layout Shell
 
@@ -349,11 +349,11 @@ cd frontend && npm run typecheck && npm run build && npm run test:roles && node 
 **Tests:** `npm run test:roles`, contrast audit, keyboard test  
 **Checklist:**
 
-- [ ] Run contrast audit (WCAG AA)
-- [ ] Verify all interactive elements have focus-visible
-- [ ] Audit touch targets (44px mobile)
-- [ ] Audit ARIA labels on icon buttons
-- [ ] Audit form error association
+- [ ] CONFIRMED: token text pairs pass WCAG AA (muted/bg 5.07:1, warning-soft 4.51:1, danger-soft 5.45:1), but hardcoded amber/red/green/stone classes bypass tokens (App.tsx:236, AccountPage.tsx:233, BankStatementsPage.tsx:64, LoansPage.tsx:192, MemberDetailPage.tsx:664, ui/Badge.tsx:30) and the border token #e7e5e0 differs from DESIGN.md #E6E4DD (index.css:11)
+- [ ] CONFIRMED: global focus-visible ring exists (index.css:76-79, no outline-none anywhere), but it is primary-on-primary inside the dark sidebar/drawer (App.tsx:189,214), so focus is invisible there
+- [ ] CONFIRMED: shared Button and inputs meet 44px on phones (ui/Button.tsx:7, index.css:63-69), but dialog close (ui/Overlay.tsx:39, ~28px), toast dismiss (ui/Feedback.tsx:95, ~24px), Why?/copy/audit-row text buttons (ui/Overlay.tsx:128, ui/Timeline.tsx:21, AuditPage.tsx:303) and drawer nav rows (App.tsx:145,164, min-h-10) are under 44px on phones
+- [ ] CONFIRMED: icon-only buttons are labelled; tab/tablist misuse and missing aria-hidden on decorative shared-component icons remain (see section 4)
+- [ ] CONFIRMED: shared Field links label/error/helper (ui/Field.tsx:20-37) but derives the control id from the label text alone, so repeated labels collide; login and account password errors are standalone role=alert text not linked to their inputs (LoginPage.tsx:99,177; AccountPage.tsx:232)
 
 ---
 
