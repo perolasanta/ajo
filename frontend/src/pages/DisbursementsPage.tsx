@@ -193,10 +193,9 @@ export default function DisbursementsPage() {
           )}
         </section>
       )}
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Disbursement list view">
+      <div className="mb-4 flex gap-2" role="group" aria-label="Disbursement list view">
         <Button
-          role="tab"
-          aria-selected={action === "needed"}
+          aria-pressed={action === "needed"}
           variant={action === "needed" ? "primary" : "secondary"}
           onClick={() => {
             userSelectedActionTab.current = true;
@@ -208,8 +207,7 @@ export default function DisbursementsPage() {
           Needs my action{actionCount ? ` (${actionCount})` : ""}
         </Button>
         <Button
-          role="tab"
-          aria-selected={!action}
+          aria-pressed={!action}
           variant={!action ? "primary" : "secondary"}
           onClick={() => {
             userSelectedActionTab.current = true;

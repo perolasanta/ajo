@@ -182,10 +182,9 @@ export default function PayrollPage() {
         Review expected and imported payroll totals. Member salary, contact, and bank details are
         not shown here.
       </p>
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Payroll list view">
+      <div className="mb-4 flex gap-2" role="group" aria-label="Payroll list view">
         <Button
-          role="tab"
-          aria-selected={action === "needed"}
+          aria-pressed={action === "needed"}
           variant={action === "needed" ? "primary" : "secondary"}
           onClick={() => {
             userSelectedActionTab.current = true;
@@ -197,8 +196,7 @@ export default function PayrollPage() {
           Needs my action{actionCount ? ` (${actionCount})` : ""}
         </Button>
         <Button
-          role="tab"
-          aria-selected={!action}
+          aria-pressed={!action}
           variant={!action ? "primary" : "secondary"}
           onClick={() => {
             userSelectedActionTab.current = true;

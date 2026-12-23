@@ -371,10 +371,9 @@ export default function StaffPage() {
               Actions are revalidated by the server against current roles and proposal state.
             </p>
           </div>
-          <div className="flex gap-2" role="tablist" aria-label="Role proposal list view">
+          <div className="flex gap-2" role="group" aria-label="Role proposal list view">
             <Button
-              role="tab"
-              aria-selected={actionNeeded}
+              aria-pressed={actionNeeded}
               variant={actionNeeded ? "primary" : "secondary"}
               onClick={() => {
                 userSelectedActionTab.current = true;
@@ -386,8 +385,7 @@ export default function StaffPage() {
               Needs my action{actionCount ? ` (${actionCount})` : ""}
             </Button>
             <Button
-              role="tab"
-              aria-selected={!actionNeeded}
+              aria-pressed={!actionNeeded}
               variant={!actionNeeded ? "primary" : "secondary"}
               onClick={() => {
                 userSelectedActionTab.current = true;

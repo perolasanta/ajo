@@ -451,26 +451,23 @@ export default function CooperativeSettingsPage() {
   return (
     <>
       <PageHeader title="Cooperative settings" breadcrumb="Policies and loan products" />
-      <div className="mb-5 flex gap-2" role="tablist" aria-label="Settings sections">
+      <div className="mb-5 flex gap-2" role="group" aria-label="Settings sections">
         <Button
-          role="tab"
-          aria-selected={tab === "policy"}
+          aria-pressed={tab === "policy"}
           variant={tab === "policy" ? "primary" : "secondary"}
           onClick={() => setTab("policy")}
         >
           Policies
         </Button>
         <Button
-          role="tab"
-          aria-selected={tab === "approval"}
+          aria-pressed={tab === "approval"}
           variant={tab === "approval" ? "primary" : "secondary"}
           onClick={() => setTab("approval")}
         >
           Needs approval{settingsActionCount ? ` (${settingsActionCount})` : ""}
         </Button>
         <Button
-          role="tab"
-          aria-selected={tab === "products"}
+          aria-pressed={tab === "products"}
           variant={tab === "products" ? "primary" : "secondary"}
           onClick={() => setTab("products")}
         >

@@ -194,26 +194,23 @@ export default function PaymentsPage() {
         Review recorded payments. Bank account numbers are never shown in this list.
       </p>
       <PaymentRecordForm roles={roles} />
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Payments list view">
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Payments list view">
         <Button
-          role="tab"
-          aria-selected={activeTab === "needed"}
+          aria-pressed={activeTab === "needed"}
           variant={activeTab === "needed" ? "primary" : "secondary"}
           onClick={() => selectTab("needed")}
         >
           Needs my action{actionCount > 0 ? ` (${actionCount})` : ""}
         </Button>
         <Button
-          role="tab"
-          aria-selected={activeTab === "all"}
+          aria-pressed={activeTab === "all"}
           variant={activeTab === "all" ? "primary" : "secondary"}
           onClick={() => selectTab("all")}
         >
           All
         </Button>
         <Button
-          role="tab"
-          aria-selected={activeTab === "cash"}
+          aria-pressed={activeTab === "cash"}
           variant={activeTab === "cash" ? "primary" : "secondary"}
           onClick={() => selectTab("cash")}
         >

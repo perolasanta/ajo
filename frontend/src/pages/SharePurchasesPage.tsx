@@ -237,10 +237,9 @@ export default function SharePurchasesPage() {
           retry={() => void summary.refetch()}
         />
       )}
-      <div className="flex gap-2" role="tablist" aria-label="Share purchase views">
+      <div className="flex gap-2" role="group" aria-label="Share purchase views">
         <Button
-          role="tab"
-          aria-selected={mine === "needed"}
+          aria-pressed={mine === "needed"}
           variant={mine === "needed" ? "primary" : "secondary"}
           onClick={() => {
             userSelected.current = true;
@@ -250,8 +249,7 @@ export default function SharePurchasesPage() {
           Needs my action{count ? ` (${count})` : ""}
         </Button>
         <Button
-          role="tab"
-          aria-selected={mine === "all"}
+          aria-pressed={mine === "all"}
           variant={mine === "all" ? "primary" : "secondary"}
           onClick={() => {
             userSelected.current = true;

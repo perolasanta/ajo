@@ -111,19 +111,17 @@ export default function WithdrawalRequestsPage() {
           Officers can review pending requests; only a treasurer may approve or reject them.
         </p>
       )}
-      <div className="flex gap-2" role="tablist" aria-label="Withdrawal request views">
+      <div className="flex gap-2" role="group" aria-label="Withdrawal request views">
         <Button
           variant={mine === "needed" ? "primary" : "secondary"}
-          role="tab"
-          aria-selected={mine === "needed"}
+          aria-pressed={mine === "needed"}
           onClick={() => selectTab("needed")}
         >
           Needs my action{count > 0 ? ` (${count})` : ""}
         </Button>
         <Button
           variant={mine === "all" ? "primary" : "secondary"}
-          role="tab"
-          aria-selected={mine === "all"}
+          aria-pressed={mine === "all"}
           onClick={() => selectTab("all")}
         >
           All
