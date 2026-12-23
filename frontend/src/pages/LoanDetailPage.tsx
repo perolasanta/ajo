@@ -160,7 +160,12 @@ function LoanDetail({ detail, roles }: { detail: LoanApplicationDetail; roles: s
           <Card>
             <h2 className="font-serif text-lg font-semibold">Repayment schedule</h2>
             {detail.schedule.length ? (
-              <div className="mt-4 overflow-x-auto">
+              <div
+                className="mt-4 overflow-x-auto"
+                tabIndex={0}
+                role="region"
+                aria-label="Repayment schedule table"
+              >
                 <Table>
                   <TableHead>
                     <tr>

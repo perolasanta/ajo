@@ -546,10 +546,11 @@ test("Payments list formats money, badges status and warns about an unused confi
   assert.match(html, /md:hidden/);
 });
 
-test("Payments tabs are keyboard-reachable buttons in a labelled tablist", () => {
+test("Payments view toggles are keyboard-reachable pressed buttons in a labelled group", () => {
   const { html } = renderPage(PaymentsPage, "/payments", { data: { "payment-members": [] } });
-  assert.match(html, /role="tablist" aria-label="Payments list view"/);
-  assert.match(html, /role="tab" aria-selected="true"/);
+  assert.match(html, /role="group" aria-label="Payments list view"/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.doesNotMatch(html, /role="tab"/);
   assert.match(html, /<button type="button"/);
 });
 
@@ -895,12 +896,13 @@ test("Payroll list formats money, badges posted status and stacks on small scree
   assert.match(html, /md:hidden/);
 });
 
-test("Payroll tabs are keyboard-reachable buttons in a labelled tablist", () => {
+test("Payroll view toggles are keyboard-reachable pressed buttons in a labelled group", () => {
   const { html } = renderPage(PayrollPage, "/payroll", {
     data: { "payroll-profiles": { items: [] } },
   });
-  assert.match(html, /role="tablist" aria-label="Payroll list view"/);
-  assert.match(html, /role="tab" aria-selected="true"/);
+  assert.match(html, /role="group" aria-label="Payroll list view"/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.doesNotMatch(html, /role="tab"/);
   assert.match(html, /<button type="button"/);
 });
 
@@ -1133,4 +1135,25 @@ test("Audit log shows a broken chain with danger tokens", () => {
   assert.match(html, /Chain broken at position 7\./);
   assert.match(html, /bg-danger-soft/);
   assert.match(html, /text-danger/);
+});
+
+test("Batch 8: audit table region is labelled, focusable and dates use comma WAT format", () => {
+  const { html } = renderPage(AuditPage, "/audit", {
+    data: {
+      session: { user_id: "u1", roles: ["auditor"] },
+      "audit-events": { items: [batch7AuditEvent], total: 1 },
+      "audit-verify": { ok: true, entries_checked: 42, first_broken_position: null },
+    },
+  });
+  assert.match(html, /role="region" aria-label="Audit events table"/);
+  assert.match(html, /tabindex="0"/);
+  assert.match(html, /1 Dec 2026, 11:00 WAT/);
+  assert.match(html, /min-h-11/);
+});
+
+test("Batch 8: loans view toggles expose pressed state without tab roles", () => {
+  const { html } = renderPage(LoansPage, "/loans", { data: {} });
+  assert.match(html, /role="group" aria-label="Loan list view"/);
+  assert.match(html, /aria-pressed=/);
+  assert.doesNotMatch(html, /role="tab"/);
 });

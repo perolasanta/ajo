@@ -9,7 +9,7 @@ export function Button({ children, onClick, ...props }) {
     variant: props.variant,
     disabled: Boolean(props.disabled || props.loading),
     role: props.role,
-    ariaSelected: props["aria-selected"],
+    ariaPressed: props["aria-pressed"],
   });
   return React.createElement(
     "button",
@@ -17,7 +17,7 @@ export function Button({ children, onClick, ...props }) {
       type: "button",
       disabled: props.disabled || props.loading,
       role: props.role,
-      "aria-selected": props["aria-selected"],
+      "aria-pressed": props["aria-pressed"],
     },
     children,
   );
