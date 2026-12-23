@@ -1,5 +1,13 @@
 # Paystack payments design
 
+Implemented: delivery unit 1 (provider port and schema) is done — migration
+`0049` adds `payment_provider_accounts`, `payment_collection_requests`, and
+`payment_provider_events`, plus `payments.provider_event_id`,
+`gross_amount_kobo`, `net_amount_kobo`, and `settled_on`; the collection
+port and `FakeProvider` are in `domains/payments/providers.py` and the pure
+Paystack signature/parsing adapter in `domains/payments/paystack.py`. The
+design below is unchanged.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,
