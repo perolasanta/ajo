@@ -28,7 +28,7 @@ SECRET = "sk_test_unit2_webhook_secret"
 @pytest.fixture(autouse=True)
 async def webhook_settings(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("PAYSTACK_SECRET_KEY", SECRET)
-    monkeypatch.setenv("EMAIL_ENABLED", "false")
+    monkeypatch.setenv("EMAIL_ENABLED", "true")
     monkeypatch.setenv("TELEGRAM_ENABLED", "false")
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://app.example.test")
     get_settings.cache_clear()
