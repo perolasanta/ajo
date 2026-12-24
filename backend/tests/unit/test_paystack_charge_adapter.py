@@ -21,7 +21,7 @@ pytestmark = pytest.mark.unit
 
 SECRET = "sk_test_unit3_adapter_secret"
 REFERENCE = "ajo-0123456789abcdef0123456789abcdef"
-EXPIRES = datetime(2026, 12, 25, 6, 0, tzinfo=UTC)
+EXPIRES = (datetime.now(UTC) + timedelta(hours=1)).replace(microsecond=0)
 
 
 def _provider(handler) -> PaystackProvider:
@@ -60,7 +60,7 @@ async def test_create_charge_success_sends_transfer_payload() -> None:
                     "account_name": "TEST-MANAGED-ACCOUNT",
                     "account_number": "1260257501",
                     "bank": {"name": "Test Bank"},
-                    "account_expires_at": "2026-12-25T06:00:00.000Z",
+                    "account_expires_at": EXPIRES.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                 },
             },
         )
@@ -75,7 +75,7 @@ async def test_create_charge_success_sends_transfer_payload() -> None:
     assert body["amount"] == "500000"
     assert body["reference"] == REFERENCE
     assert body["subaccount"] == "ACCT_test123"
-    assert body["bank_transfer"] == {"account_expires_at": "2026-12-25T06:00:00Z"}
+    assert body["bank_transfer"] == {"account_expires_at": EXPIRES.strftime("%Y-%m-%dT%H:%M:%SZ")}
     assert channel.channel == "bank_transfer"
     assert channel.reference == REFERENCE
     assert channel.account_number == "1260257501"

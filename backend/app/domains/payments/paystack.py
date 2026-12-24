@@ -1,7 +1,9 @@
-"""Paystack adapter, pure parts only (unit 1): signature verify + parsing.
+"""Paystack adapter: signature verify/parsing (unit 1) + Charge API (unit 3).
 
-No HTTP calls and no secrets in code; the secret key is passed in by the
-caller. HTTP collection/settlement calls land in later delivery units.
+This is the only module that calls Paystack over HTTP. The secret key is
+passed in by the caller, sent only in the Authorization header, and never
+logged or included in error messages. No retries: the collection request
+reference makes a caller retry idempotent at Paystack.
 """
 
 from __future__ import annotations
@@ -11,12 +13,17 @@ import hmac
 import json
 import uuid
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+
+import httpx
 
 from app.domains.payments.providers import (
     CollectionChannel,
+    ProviderBadResponseError,
+    ProviderDownError,
     ProviderEvent,
+    ProviderRejectedError,
     ProviderSettlement,
     ProviderTransaction,
     UnsupportedProviderEvent,
@@ -54,10 +61,20 @@ def _paid_at(value: Any) -> datetime | None:
 class PaystackProvider:
     provider_code = "paystack"
 
-    def __init__(self, *, secret_key: str) -> None:
+    def __init__(
+        self,
+        *,
+        secret_key: str,
+        base_url: str = "https://api.paystack.co",
+        timeout_seconds: float = 15.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         if not secret_key:
             raise ValueError("Paystack secret key is required")
         self._secret_key = secret_key
+        self._base_url = base_url.rstrip("/")
+        self._timeout_seconds = timeout_seconds
+        self._transport = transport
 
     def verify_and_parse_webhook(
         self, *, raw_body: bytes, signature: str | None
@@ -130,8 +147,99 @@ class PaystackProvider:
         reference: str,
         channel: str = "card",
         metadata: Mapping[str, Any] | None = None,
+        email: str | None = None,
+        subaccount_code: str | None = None,
+        expires_at: datetime | None = None,
     ) -> CollectionChannel:
-        raise NotImplementedError("Paystack collection creation is delivery unit 3")
+        """Create a temporary pay-with-transfer account via POST /charge.
+
+        Paystack caps the temporary account expiry at 8 hours, so the
+        account expiry sent here is capped even when the collection
+        request itself lives for 24 hours.
+        """
+        if channel != "bank_transfer":
+            raise ProviderRejectedError(
+                "Paystack collection creation supports bank transfer only in this unit"
+            )
+        if not email or not email.strip():
+            raise ProviderRejectedError("Member email is required to create a collection")
+        if amount_kobo <= 0:
+            raise ProviderRejectedError("Collection amount must be positive kobo")
+        account_expires_at = expires_at
+        cap = datetime.now(UTC) + timedelta(hours=8)
+        if account_expires_at is None or account_expires_at > cap:
+            account_expires_at = cap
+        if account_expires_at.tzinfo is None:
+            account_expires_at = account_expires_at.replace(tzinfo=UTC)
+        payload: dict[str, Any] = {
+            "email": email.strip(),
+            "amount": str(amount_kobo),
+            "reference": reference,
+            "bank_transfer": {
+                "account_expires_at": account_expires_at.astimezone(UTC).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                )
+            },
+            "metadata": {
+                "cooperative_id": str(cooperative_id),
+                "member_id": str(member_id),
+                "purpose": purpose,
+                **(dict(metadata) if metadata else {}),
+            },
+        }
+        if subaccount_code:
+            payload["subaccount"] = subaccount_code
+        try:
+            async with httpx.AsyncClient(
+                base_url=self._base_url,
+                timeout=self._timeout_seconds,
+                transport=self._transport,
+            ) as client:
+                response = await client.post(
+                    "/charge",
+                    json=payload,
+                    headers={
+                        "Authorization": f"Bearer {self._secret_key}",
+                        "Content-Type": "application/json",
+                    },
+                )
+        except httpx.TimeoutException as exc:
+            raise ProviderDownError("Paystack request timed out") from exc
+        except httpx.HTTPError as exc:
+            raise ProviderDownError("Paystack is unavailable") from exc
+        if response.status_code >= 500:
+            raise ProviderDownError("Paystack is unavailable")
+        if response.status_code >= 400:
+            raise ProviderRejectedError("Paystack rejected the collection request")
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise ProviderBadResponseError("Paystack returned an unreadable response") from exc
+        data = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(data, dict) or body.get("status") is not True:
+            raise ProviderBadResponseError("Paystack returned an incomplete response")
+        bank = data.get("bank")
+        bank_name = bank.get("name") if isinstance(bank, Mapping) else None
+        account_number = data.get("account_number")
+        account_name = data.get("account_name")
+        returned_reference = data.get("reference")
+        if (
+            not isinstance(account_number, str)
+            or not account_number.strip()
+            or not isinstance(bank_name, str)
+            or not bank_name.strip()
+            or returned_reference != reference
+        ):
+            raise ProviderBadResponseError("Paystack returned incomplete account details")
+        return CollectionChannel(
+            provider_code=self.provider_code,
+            channel="bank_transfer",
+            reference=reference,
+            account_number=account_number.strip(),
+            account_name=account_name.strip() if isinstance(account_name, str) else None,
+            bank_name=bank_name.strip(),
+            expires_at=_paid_at(data.get("account_expires_at")) or account_expires_at,
+        )
 
     async def fetch_transaction(self, reference: str) -> ProviderTransaction:
         raise NotImplementedError("Paystack transaction fetch is a later delivery unit")

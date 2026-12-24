@@ -23,6 +23,22 @@ class WebhookSignatureError(ValueError):
     """Webhook signature missing or invalid; nothing in the payload is trusted."""
 
 
+class CollectionProviderError(Exception):
+    """Typed provider failure; messages never contain secrets or payloads."""
+
+
+class ProviderDownError(CollectionProviderError):
+    """Provider unreachable, timed out, or returned 5xx."""
+
+
+class ProviderRejectedError(CollectionProviderError):
+    """Provider rejected the request (4xx or invalid input)."""
+
+
+class ProviderBadResponseError(CollectionProviderError):
+    """Provider response could not be understood or was incomplete."""
+
+
 @dataclass(frozen=True)
 class CollectionChannel:
     """Where the member pays: a checkout URL or virtual-account details."""
@@ -111,6 +127,9 @@ class CollectionProvider(Protocol):
         reference: str,
         channel: str = "card",
         metadata: Mapping[str, Any] | None = None,
+        email: str | None = None,
+        subaccount_code: str | None = None,
+        expires_at: datetime | None = None,
     ) -> CollectionChannel: ...
 
     def verify_and_parse_webhook(
@@ -172,6 +191,9 @@ class FakeProvider:
         reference: str,
         channel: str = "card",
         metadata: Mapping[str, Any] | None = None,
+        email: str | None = None,
+        subaccount_code: str | None = None,
+        expires_at: datetime | None = None,
     ) -> CollectionChannel:
         if channel not in COLLECTION_CHANNELS:
             raise ValueError(f"Unsupported collection channel: {channel}")
@@ -187,7 +209,7 @@ class FakeProvider:
             channel=channel,
             paid_at=None,
         )
-        if channel == "virtual_account":
+        if channel in {"virtual_account", "bank_transfer"}:
             return CollectionChannel(
                 provider_code=self.provider_code,
                 channel=channel,
@@ -195,6 +217,7 @@ class FakeProvider:
                 account_number="0000000000",
                 account_name="Fake Cooperative",
                 bank_name="Fake Bank",
+                expires_at=expires_at,
             )
         return CollectionChannel(
             provider_code=self.provider_code,
