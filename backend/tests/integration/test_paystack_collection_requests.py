@@ -62,7 +62,9 @@ class CountingFakeProvider(FakeProvider):
         return await super().create_collection_channel(**kwargs)
 
 
-async def _seed(db: asyncpg.Connection, *, email: str | None = "member@example.test"):
+async def _seed(
+    db: asyncpg.Connection, test_database, *, email: str | None = "member@example.test"
+):
     cooperative_id, officer, treasurer, member_id, _accounts = await setup_tenant(db, roles=ROLES)
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
     await db.execute(
@@ -71,12 +73,21 @@ async def _seed(db: asyncpg.Connection, *, email: str | None = "member@example.t
         cooperative_id,
     )
     if email is not None:
-        await db.execute(
-            "UPDATE members SET email=$1 WHERE cooperative_id=$2 AND id=$3",
-            email,
-            cooperative_id,
-            member_id,
-        )
+        # ajo_app has no UPDATE grant on members.email (only staff_no), so seed
+        # it through the owner connection, as test_consent/test_payroll do.
+        owner = await asyncpg.connect(asyncpg_dsn(test_database.owner_url))
+        try:
+            await owner.execute(
+                "SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id)
+            )
+            await owner.execute(
+                "UPDATE members SET email=$1 WHERE cooperative_id=$2 AND id=$3",
+                email,
+                cooperative_id,
+                member_id,
+            )
+        finally:
+            await owner.close()
     users = {}
     rows = await db.fetch(
         "SELECT ur.role, ur.user_id FROM user_roles ur WHERE ur.cooperative_id=$1",
@@ -150,9 +161,9 @@ async def _count(db, cooperative_id, table):
     )
 
 
-async def test_create_returns_details_and_24h_expiry(db, api) -> None:
+async def test_create_returns_details_and_24h_expiry(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
     before = datetime.now(UTC)
 
@@ -174,9 +185,9 @@ async def test_create_returns_details_and_24h_expiry(db, api) -> None:
 
 
 @pytest.mark.parametrize("role", ["officer", "treasurer"])
-async def test_officer_and_treasurer_may_create(db, api, role) -> None:
+async def test_officer_and_treasurer_may_create(db, api, role, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
     response = await _create(
         client, selected, cooperative_id, users, member_id, role=role, key=f"collect-{role}"
@@ -185,9 +196,9 @@ async def test_officer_and_treasurer_may_create(db, api, role) -> None:
 
 
 @pytest.mark.parametrize("role", ["committee", "auditor", "admin"])
-async def test_other_roles_refused_create(db, api, role) -> None:
+async def test_other_roles_refused_create(db, api, role, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
     response = await _create(
         client, selected, cooperative_id, users, member_id, role=role, key=f"collect-{role}"
@@ -196,9 +207,9 @@ async def test_other_roles_refused_create(db, api, role) -> None:
     assert await _count(db, cooperative_id, "payment_collection_requests") == 0
 
 
-async def test_member_role_refused_create(db, api) -> None:
+async def test_member_role_refused_create(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
     selected["current"] = _session(cooperative_id, uuid.uuid4(), "member")
     response = await client.post(
@@ -209,10 +220,10 @@ async def test_member_role_refused_create(db, api) -> None:
     assert response.status_code == 403, response.text
 
 
-async def test_provider_failure_leaves_no_active_request(db, api) -> None:
+async def test_provider_failure_leaves_no_active_request(db, api, test_database) -> None:
     client, selected = api
     selected["provider"] = CountingFakeProvider(fail=True)
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
 
     response = await _create(client, selected, cooperative_id, users, member_id)
@@ -230,9 +241,9 @@ async def test_provider_failure_leaves_no_active_request(db, api) -> None:
     assert await _count(db, cooperative_id, "journal_entries") == 0
 
 
-async def test_same_idempotency_key_is_idempotent(db, api) -> None:
+async def test_same_idempotency_key_is_idempotent(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
 
     first = await _create(client, selected, cooperative_id, users, member_id)
@@ -246,9 +257,9 @@ async def test_same_idempotency_key_is_idempotent(db, api) -> None:
     assert await _count(db, cooperative_id, "payment_collection_requests") == 1
 
 
-async def test_member_without_email_fails_clearly(db, api) -> None:
+async def test_member_without_email_fails_clearly(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db, email=None)
+    cooperative_id, users, member_id = await _seed(db, test_database, email=None)
     await _set_subaccount(client, selected, cooperative_id, users)
 
     response = await _create(client, selected, cooperative_id, users, member_id)
@@ -259,9 +270,9 @@ async def test_member_without_email_fails_clearly(db, api) -> None:
     assert await _count(db, cooperative_id, "payment_collection_requests") == 0
 
 
-async def test_expired_request_reads_as_expired(db, api) -> None:
+async def test_expired_request_reads_as_expired(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
     created = await _create(client, selected, cooperative_id, users, member_id)
     request_id = created.json()["id"]
@@ -311,9 +322,9 @@ async def _post_webhook(raw_body: bytes) -> httpx.Response:
         )
 
 
-async def test_webhook_links_and_marks_paid(db, api) -> None:
+async def test_webhook_links_and_marks_paid(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
     created = await _create(client, selected, cooperative_id, users, member_id)
     reference = created.json()["reference"]
@@ -339,9 +350,9 @@ async def test_webhook_links_and_marks_paid(db, api) -> None:
     assert await _count(db, cooperative_id, "journal_entries") == 0
 
 
-async def test_webhook_underpayment_part_paid_and_pending(db, api) -> None:
+async def test_webhook_underpayment_part_paid_and_pending(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, member_id = await _seed(db)
+    cooperative_id, users, member_id = await _seed(db, test_database)
     await _set_subaccount(client, selected, cooperative_id, users)
     created = await _create(client, selected, cooperative_id, users, member_id)
     reference = created.json()["reference"]
@@ -364,15 +375,15 @@ async def test_webhook_underpayment_part_paid_and_pending(db, api) -> None:
     assert await _count(db, cooperative_id, "journal_entries") == 0
 
 
-async def test_cooperative_a_cannot_read_or_pay_b_request(db, api) -> None:
+async def test_cooperative_a_cannot_read_or_pay_b_request(db, api, test_database) -> None:
     client, selected = api
-    coop_a, users_a, member_a = await _seed(db)
+    coop_a, users_a, member_a = await _seed(db, test_database)
     await _set_subaccount(client, selected, coop_a, users_a, code="ACCT_a")
     created = await _create(client, selected, coop_a, users_a, member_a)
     request_id = created.json()["id"]
     reference = created.json()["reference"]
 
-    coop_b, users_b, _member_b = await _seed(db)
+    coop_b, users_b, _member_b = await _seed(db, test_database)
     await _set_subaccount(client, selected, coop_b, users_b, code="ACCT_b")
     selected["current"] = _session(coop_b, users_b["officer"], "officer")
     read = await client.get(f"/api/v1/payments/collection-requests/{request_id}")
@@ -389,9 +400,9 @@ async def test_cooperative_a_cannot_read_or_pay_b_request(db, api) -> None:
     assert await _count(db, coop_b, "journal_entries") == 0
 
 
-async def test_subaccount_endpoint_admin_only_and_audited(db, api) -> None:
+async def test_subaccount_endpoint_admin_only_and_audited(db, api, test_database) -> None:
     client, selected = api
-    cooperative_id, users, _member_id = await _seed(db)
+    cooperative_id, users, _member_id = await _seed(db, test_database)
     selected["current"] = _session(cooperative_id, users["officer"], "officer")
     refused = await client.put(
         "/api/v1/payments/paystack/subaccount", json={"subaccount_code": "ACCT_nope"}
