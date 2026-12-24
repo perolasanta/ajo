@@ -22,6 +22,7 @@ from app.api import (
     notifications,
     payments,
     payroll,
+    paystack_webhook,
     policies,
     repayments,
     share_purchases,
@@ -112,6 +113,7 @@ def create_app() -> FastAPI:
     app.include_router(staff.router, prefix="/api/v1")
     app.include_router(telegram.router, prefix="/api/v1")
     app.include_router(telegram.webhook_router)
+    app.include_router(paystack_webhook.webhook_router)
     return app
 
 

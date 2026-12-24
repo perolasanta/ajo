@@ -51,6 +51,7 @@ class ProviderEvent:
     channel: str | None
     paid_at: datetime | None
     raw_payload_hash: bytes
+    subaccount_code: str | None = None
 
     @property
     def idempotency_key(self) -> str:
@@ -64,6 +65,13 @@ class UnsupportedProviderEvent:
     provider_code: str
     event_type: str
     raw_payload_hash: bytes
+    provider_reference: str | None = None
+    subaccount_code: str | None = None
+
+    @property
+    def idempotency_key(self) -> str:
+        reference = self.provider_reference or self.raw_payload_hash.hex()
+        return f"{self.provider_code}:{reference}:{self.event_type}"
 
 
 @dataclass(frozen=True)

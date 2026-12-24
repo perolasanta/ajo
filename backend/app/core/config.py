@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     telegram_webhook_secret: str = ""
     whatsapp_app_secret: str = ""
     whatsapp_verify_token: str = ""
+    paystack_secret_key: SecretStr = SecretStr("")
     sentry_dsn: str = ""
 
     public_base_url: str = ""

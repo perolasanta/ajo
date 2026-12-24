@@ -8,6 +8,20 @@ port and `FakeProvider` are in `domains/payments/providers.py` and the pure
 Paystack signature/parsing adapter in `domains/payments/paystack.py`. The
 design below is unchanged.
 
+Implemented: unit 2 (webhook inbox) is done — `POST /webhooks/paystack`
+verifies the HMAC-SHA512 signature on the raw body (secret from
+`PAYSTACK_SECRET_KEY`; unset returns 503, bad/missing signature 401 with
+nothing stored), stores each delivery idempotently in
+`payment_provider_events`, resolves the cooperative by sub-account then
+collection reference, and for a matched `charge.success` creates one pending
+payment (channel `paystack`/`virtual_account`, recorded by the disabled
+per-cooperative system user) linked to the event, reusing the existing
+`payment_confirmation` notification. Unknown reference/sub-account is stored
+`unmatched`, unsupported events `ignored`, duplicates return 200 with no new
+rows, and amount mismatches stay pending with a visible `mismatch_reason`
+(migration `0050`). Nothing posts to the ledger on a webhook; confirmation by
+a different officer/treasurer remains the only path to posting.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,

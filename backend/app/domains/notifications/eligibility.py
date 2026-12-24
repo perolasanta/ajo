@@ -225,7 +225,7 @@ _CANDIDATE_SQL = {
     PAYMENT_CONFIRMATION: """
         SELECT p.id AS entity_id, ARRAY[p.recorded_by]::uuid[] AS excluded_user_ids
         FROM payments p
-        WHERE p.cooperative_id=:cooperative_id AND p.channel='bank_transfer' AND p.status='pending'
+        WHERE p.cooperative_id=:cooperative_id AND p.channel IN ('bank_transfer','paystack','virtual_account') AND p.status='pending'
           AND (CAST(:entity_id AS uuid) IS NULL OR p.id=CAST(:entity_id AS uuid))
     """,
     CASH_DEPOSIT: """
@@ -475,7 +475,7 @@ _ALL_ACTION_CANDIDATES_SQL = text(  # noqa: S608 - fragments are module-level co
        AND NOT EXISTS (SELECT 1 FROM payroll_items pi WHERE pi.cooperative_id=r.cooperative_id AND pi.run_id=r.id AND pi.classification<>'matched' AND pi.resolution_note IS NULL)
     UNION ALL
     SELECT 'payment_confirmation', p.id, ARRAY[p.recorded_by]::uuid[]
-      FROM payments p WHERE p.cooperative_id=:cooperative_id AND p.channel='bank_transfer' AND p.status='pending'
+      FROM payments p WHERE p.cooperative_id=:cooperative_id AND p.channel IN ('bank_transfer','paystack','virtual_account') AND p.status='pending'
     UNION ALL
     SELECT 'cash_deposit', p.id, ARRAY[p.recorded_by]::uuid[]
       FROM payments p WHERE p.cooperative_id=CAST(:cooperative_id AS uuid) AND p.channel='cash' AND p.status='received'

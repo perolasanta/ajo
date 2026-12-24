@@ -158,6 +158,7 @@ ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
 DATABASE_URL=
 DATABASE_URL_DIRECT=
 DATABASE_URL_SCHEDULER=
+PAYSTACK_SECRET_KEY=
 EOF
 nano .env
 ```
@@ -169,6 +170,10 @@ Fill the three database lines. Each is a connection string for database `ajo_sta
 | `DATABASE_URL` | `ajo_app` | **pooler** host (`-pooler` in the name) |
 | `DATABASE_URL_DIRECT` | the owner role | **direct** host |
 | `DATABASE_URL_SCHEDULER` | `ajo_scheduler` | **direct** host |
+
+`PAYSTACK_SECRET_KEY` is the Paystack secret key used to verify webhook
+signatures; leave it empty until Paystack is configured (the webhook endpoint
+returns 503 while it is unset). Never commit or print its value.
 
 Common mistake: copying the owner line for the scheduler and changing only the password.
 The username must also change to `ajo_scheduler`.
