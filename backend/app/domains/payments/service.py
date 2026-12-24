@@ -37,7 +37,7 @@ _PAYMENT_LIST_QUERY = text(
         SELECT p.id, p.member_id, m.member_no, m.full_name AS member_name,
                p.loan_id, loan_product.name AS loan_name, p.purpose,
                p.amount_kobo, p.channel, p.status, p.recorded_at, p.received_on,
-               p.receipt_no, p.recorded_by, p.rejected_reason,
+               p.receipt_no, p.recorded_by, p.rejected_reason, p.mismatch_reason,
                recorder.full_name AS recorder_full_name,
                (recorder.id IS NOT NULL) AS recorder_exists,
                candidate.event_type AS action_event_type,
@@ -105,6 +105,7 @@ def _payment_dict(row: Any) -> dict[str, Any]:
         "confirmed_by",
         "confirmed_at",
         "rejected_reason",
+        "mismatch_reason",
         "receipt_no",
         "ledger_entry_id",
     )
@@ -198,7 +199,7 @@ async def record_payment(
                     text("""SELECT id,request_hash,status,receipt_no,ledger_entry_id,member_id,
                     loan_id,channel,purpose,amount_kobo,fee_kobo,fee_bearer,provider,
                     provider_reference,recorded_by,recorded_at,received_on,confirmed_by,
-                    confirmed_at,rejected_reason FROM payments
+                    confirmed_at,rejected_reason,mismatch_reason FROM payments
                     WHERE cooperative_id=:cid AND idempotency_key=:key"""),
                     {"cid": cid, "key": idempotency_key},
                 )
@@ -339,6 +340,113 @@ async def record_payment(
             .one()
         )
         return _payment_dict(row)
+
+
+async def record_provider_pending_payment(
+    session: AsyncSession,
+    *,
+    cooperative_id: uuid.UUID,
+    system_user_id: uuid.UUID,
+    member_id: uuid.UUID,
+    channel: str,
+    purpose: str,
+    loan_id: uuid.UUID | None,
+    amount_kobo: int,
+    fee_kobo: int,
+    gross_amount_kobo: int,
+    net_amount_kobo: int,
+    provider_reference: str,
+    provider_event_id: uuid.UUID,
+    received_on: date,
+    idempotency_key: str,
+    mismatch_reason: str | None = None,
+    ip: str | None = None,
+) -> uuid.UUID:
+    """Create one pending provider payment inside the caller's tenant transaction.
+
+    This is the webhook path into the payments inbox. It never posts to the
+    ledger and never confirms; ``confirm_payment`` remains the only path from
+    a pending provider payment to the ledger, by a different officer/treasurer.
+    """
+    if channel not in {"paystack", "virtual_account"}:
+        raise ValueError("Provider payment channel is invalid")
+    if purpose not in {"savings", "shares", "dues", "loan_repayment"}:
+        raise ValueError("Payment purpose is invalid")
+    if amount_kobo <= 0 or gross_amount_kobo <= 0 or fee_kobo < 0 or net_amount_kobo < 0:
+        raise ValueError("Payment amount or fee is invalid")
+    if (purpose == "loan_repayment") != (loan_id is not None):
+        raise ValueError("Loan repayments require a loan; other purposes must not include one")
+    request_hash = await _request_hash(
+        session,
+        {
+            "operation": "provider_payment_record",
+            "member_id": str(member_id),
+            "channel": channel,
+            "purpose": purpose,
+            "amount_kobo": amount_kobo,
+            "provider": "paystack",
+            "provider_reference": provider_reference,
+            "provider_event_id": str(provider_event_id),
+            "received_on": received_on.isoformat(),
+            "loan_id": str(loan_id) if loan_id else None,
+            "fee_kobo": fee_kobo,
+            "gross_amount_kobo": gross_amount_kobo,
+            "net_amount_kobo": net_amount_kobo,
+            "mismatch_reason": mismatch_reason,
+        },
+    )
+    payment_id = uuid.uuid4()
+    await session.execute(
+        text(
+            """INSERT INTO payments (
+                cooperative_id,id,member_id,channel,provider,provider_reference,purpose,
+                loan_id,amount_kobo,fee_kobo,fee_bearer,status,recorded_by,received_on,
+                idempotency_key,request_hash,provider_event_id,gross_amount_kobo,
+                net_amount_kobo,mismatch_reason)
+                VALUES(:cid,:id,:member,:channel,'paystack',:reference,:purpose,
+                :loan,:amount,:fee,'member','pending',:actor,:received,
+                :key,:hash,:event_id,:gross,:net,:mismatch)"""
+        ),
+        {
+            "cid": cooperative_id,
+            "id": payment_id,
+            "member": member_id,
+            "channel": channel,
+            "reference": provider_reference,
+            "purpose": purpose,
+            "loan": loan_id,
+            "amount": amount_kobo,
+            "fee": fee_kobo,
+            "actor": system_user_id,
+            "received": received_on,
+            "key": idempotency_key,
+            "hash": request_hash,
+            "event_id": provider_event_id,
+            "gross": gross_amount_kobo,
+            "net": net_amount_kobo,
+            "mismatch": mismatch_reason,
+        },
+    )
+    await append_audit(
+        session,
+        cooperative_id=cooperative_id,
+        actor_user_id=system_user_id,
+        action="payment_created",
+        entity_type="payment",
+        entity_id=str(payment_id),
+        role=None,
+        summary={
+            "status": "pending",
+            "channel": channel,
+            "mismatch": mismatch_reason is not None,
+        },
+        channel="paystack_webhook",
+        ip=ip,
+    )
+    await enqueue_action_notifications_safely(
+        session, cooperative_id, eligibility.PAYMENT_CONFIRMATION, payment_id
+    )
+    return payment_id
 
 
 async def _replay_action(
@@ -607,7 +715,7 @@ async def get_payment(current: CurrentSession, payment_id: uuid.UUID) -> dict[st
                     text("""SELECT p.id,p.cooperative_id,p.member_id,p.channel,p.provider,p.provider_reference,
                                p.purpose,p.loan_id,p.amount_kobo,p.fee_kobo,p.fee_bearer,p.status,
                                p.recorded_by,p.recorded_at,p.received_on,p.confirmed_by,p.confirmed_at,
-                               p.rejected_reason,p.receipt_no,p.ledger_entry_id,p.idempotency_key,p.request_hash,
+                               p.rejected_reason,p.mismatch_reason,p.receipt_no,p.ledger_entry_id,p.idempotency_key,p.request_hash,
                                m.full_name AS member_name,m.member_no,
                                recorder.full_name AS recorder_full_name,
                                (recorder.id IS NOT NULL) AS recorder_exists
@@ -731,6 +839,7 @@ async def list_payments(
                 ),
                 "recorded_by": str(row["recorded_by"]),
                 "rejected_reason": row["rejected_reason"],
+                "mismatch_reason": row["mismatch_reason"],
                 "recorded_at": row["recorded_at"],
                 "received_on": row["received_on"],
                 "receipt_no": row["receipt_no"],

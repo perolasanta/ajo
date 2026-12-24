@@ -30,6 +30,18 @@ def _kobo(value: Any, field: str) -> int:
     return value
 
 
+def _subaccount_code(data: Mapping[str, Any]) -> str | None:
+    subaccount = data.get("subaccount")
+    if isinstance(subaccount, Mapping):
+        code = subaccount.get("subaccount_code")
+        if isinstance(code, str) and code.strip():
+            return code.strip()
+    if isinstance(subaccount, str) and subaccount.strip():
+        return subaccount.strip()
+    code = data.get("subaccount_code")
+    return code.strip() if isinstance(code, str) and code.strip() else None
+
+
 def _paid_at(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
@@ -66,10 +78,19 @@ class PaystackProvider:
         if not isinstance(event_type, str) or not event_type:
             raise ValueError("Paystack webhook event type is missing")
         if event_type != "charge.success":
+            raw_data = payload.get("data")
+            data_map: Mapping[str, Any] = raw_data if isinstance(raw_data, Mapping) else {}
+            raw_reference = data_map.get("reference")
             return UnsupportedProviderEvent(
                 provider_code=self.provider_code,
                 event_type=event_type,
                 raw_payload_hash=digest,
+                provider_reference=(
+                    raw_reference.strip()
+                    if isinstance(raw_reference, str) and raw_reference.strip()
+                    else None
+                ),
+                subaccount_code=_subaccount_code(data_map),
             )
         data = payload.get("data")
         if not isinstance(data, dict):
@@ -96,6 +117,7 @@ class PaystackProvider:
             channel=channel if isinstance(channel, str) and channel else None,
             paid_at=_paid_at(data.get("paid_at")),
             raw_payload_hash=digest,
+            subaccount_code=_subaccount_code(data),
         )
 
     async def create_collection_channel(
