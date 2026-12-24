@@ -22,6 +22,20 @@ rows, and amount mismatches stay pending with a visible `mismatch_reason`
 (migration `0050`). Nothing posts to the ledger on a webhook; confirmation by
 a different officer/treasurer remains the only path to posting.
 
+Implemented: unit 3 (collection requests) is done — an officer/treasurer
+creates a temporary pay-with-transfer account through the Paystack Charge
+API (`POST /charge`, sub-account, reference derived from the collection
+request id) via `POST /payments/collection-requests`; the request keeps the
+24h expiry while Paystack caps the temporary account itself at 8 hours
+(stored/returned separately as `provider_account_expires_at`). Pay details
+and idempotency live on `payment_collection_requests` (migration `0051`,
+statuses add `part_paid`/`failed`); a member without an email fails clearly
+before any provider call. `PUT /payments/paystack/subaccount` (admin only,
+audit logged) records the cooperative's sub-account code. The webhook links
+the pending payment to the request and marks it `paid`/`part_paid`; amount
+mismatches stay pending for a human. Fee gross-up remains unit 4 and
+dedicated virtual accounts unit 3b.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,
