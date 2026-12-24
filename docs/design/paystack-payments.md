@@ -36,6 +36,17 @@ the pending payment to the request and marks it `paid`/`part_paid`; amount
 mismatches stay pending for a human. Fee gross-up remains unit 4 and
 dedicated virtual accounts unit 3b.
 
+Implemented: unit 3c (collection requests screen) is done — a frontend-only
+"Collection requests" page next to Payments: officers/treasurers create a
+request (member picker, existing purposes, loan picker for repayments, exact
+naira-to-kobo conversion) and see the transfer pay details with a copy
+button; admins/auditors read the list and detail (status badges, linked
+pending payment) only. An admin-only box on the page records the Paystack
+sub-account code via the unit 3 endpoint and shows only its last 4
+characters after saving (no read endpoint exists yet). Hand-written typed
+client calls are used until `gen:api` can run against a live backend. No
+backend, route, role or API behaviour changed.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,
