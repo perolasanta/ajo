@@ -315,6 +315,34 @@ authenticator app** for all demo users. Check:
 
 ---
 
+## 7.1 Paystack collection smoke test (TEST keys only)
+
+Use Paystack **test** keys on staging; never a live key. Names only here —
+values live in `/opt/ajo/.env` (`PAYSTACK_SECRET_KEY`) and the password
+manager. After adding a new secret to `/opt/ajo/.env`, copy
+`ops/docker-compose.prod.yml` to `/opt/ajo/docker-compose.yml` if it changed,
+then run `docker compose up -d --force-recreate api` (`docker compose start`
+does not reload `.env`).
+
+1. In the Paystack dashboard (test mode), create a sub-account for the demo
+   cooperative and enable Pay with Transfer for the integration.
+2. As admin, record the sub-account code:
+   `PUT /api/v1/payments/paystack/subaccount` with
+   `{"subaccount_code": "ACCT_..."}`.
+3. As officer or treasurer, create a collection request for a demo member
+   who has an email address:
+   `POST /api/v1/payments/collection-requests` with an `Idempotency-Key`
+   header and `{"member_id": "...", "purpose": "savings", "amount_kobo": 100000}`.
+   Expect `status: "open"` with `account_number`, `bank_name`, `reference`,
+   a 24h `expires_at`, and `provider_account_expires_at` within 8 hours
+   (Paystack caps temporary accounts at 8 hours).
+4. Pay the exact amount to that account from the Paystack test tools (or
+   send a signed test `charge.success` webhook for the reference).
+5. Expect one pending payment in the payments inbox, the collection request
+   `paid` (or `part_paid` with a visible mismatch reason for a wrong
+   amount), and no ledger entry until a different officer/treasurer
+   confirms through the normal confirm path.
+
 ## 8. Updating staging later
 
 Every merge to `main` rebuilds the `staging` images on GitHub. To deploy the latest:

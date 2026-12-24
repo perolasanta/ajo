@@ -341,14 +341,23 @@ async def process_paystack_webhook(
             ),
             {"cid": cooperative_id, "id": event_id, "payment_id": payment_id},
         )
-        await session.execute(
+        request_status = "part_paid" if parsed.gross_kobo < expected else "paid"
+        updated = await session.scalar(
             text(
-                "UPDATE payment_collection_requests SET status='paid',"
-                "payment_id=:payment_id,updated_at=now() "
-                "WHERE cooperative_id=:cid AND id=:id"
+                "UPDATE payment_collection_requests SET status=:status,"
+                "payment_id=:payment_id,paid_amount_kobo=:paid,updated_at=now() "
+                "WHERE cooperative_id=:cid AND id=:id RETURNING id"
             ),
-            {"cid": cooperative_id, "id": request["id"], "payment_id": payment_id},
+            {
+                "status": request_status,
+                "cid": cooperative_id,
+                "id": request["id"],
+                "payment_id": payment_id,
+                "paid": parsed.gross_kobo,
+            },
         )
+        if updated is None:
+            raise RuntimeError("Collection request status update touched no rows")
         await _audit_event(
             session,
             cooperative_id=cooperative_id,

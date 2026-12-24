@@ -10,8 +10,11 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field
 
 from app.api.auth import current_session, require_csrf
+from app.core.config import get_settings
 from app.domains.auth.service import CurrentSession
-from app.domains.payments import service
+from app.domains.payments import collections, service
+from app.domains.payments.paystack import PaystackProvider
+from app.domains.payments.providers import CollectionProvider
 
 router = APIRouter(tags=["payments"])
 
@@ -35,6 +38,24 @@ class DecisionBody(BaseModel):
 
 class RejectionBody(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
+
+
+class CollectionRequestBody(BaseModel):
+    member_id: uuid.UUID
+    purpose: Literal["savings", "shares", "dues", "loan_repayment"]
+    loan_id: uuid.UUID | None = None
+    amount_kobo: int = Field(gt=0)
+
+
+class SubaccountBody(BaseModel):
+    subaccount_code: str = Field(min_length=1, max_length=160)
+
+
+def get_collection_provider() -> CollectionProvider:
+    secret = get_settings().paystack_secret_key.get_secret_value()
+    if not secret:
+        raise collections.ProviderUnavailable("Paystack is not configured")
+    return PaystackProvider(secret_key=secret)
 
 
 class CashDepositBody(BaseModel):
@@ -150,6 +171,52 @@ async def get_cash_on_hand_summary(
     current: Annotated[CurrentSession, Depends(current_session)],
 ) -> dict[str, object]:
     return await service.cash_on_hand_summary(current)
+
+
+@router.put("/payments/paystack/subaccount", dependencies=[Depends(require_csrf)])
+async def set_paystack_subaccount(
+    body: SubaccountBody,
+    current: Annotated[CurrentSession, Depends(current_session)],
+    request: Request,
+) -> dict[str, object]:
+    return await collections.set_paystack_subaccount(
+        current, subaccount_code=body.subaccount_code, ip=_ip(request)
+    )
+
+
+@router.post("/payments/collection-requests", dependencies=[Depends(require_csrf)])
+async def create_collection_request(
+    body: CollectionRequestBody,
+    current: Annotated[CurrentSession, Depends(current_session)],
+    request: Request,
+    provider: Annotated[CollectionProvider, Depends(get_collection_provider)],
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=255)],
+) -> dict[str, object]:
+    return await collections.create_collection_request(
+        current,
+        provider=provider,
+        member_id=body.member_id,
+        purpose=body.purpose,
+        loan_id=body.loan_id,
+        amount_kobo=body.amount_kobo,
+        idempotency_key=_action_key(idempotency_key),
+        ip=_ip(request),
+    )
+
+
+@router.get("/payments/collection-requests")
+async def list_collection_requests(
+    current: Annotated[CurrentSession, Depends(current_session)],
+) -> list[dict[str, object]]:
+    return await collections.list_collection_requests(current)
+
+
+@router.get("/payments/collection-requests/{request_id}")
+async def get_collection_request(
+    request_id: uuid.UUID,
+    current: Annotated[CurrentSession, Depends(current_session)],
+) -> dict[str, object]:
+    return await collections.get_collection_request(current, request_id)
 
 
 @router.get("/payments/{payment_id}")
