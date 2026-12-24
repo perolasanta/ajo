@@ -325,11 +325,13 @@ async def _post_webhook(raw_body: bytes) -> httpx.Response:
 async def test_webhook_links_and_marks_paid(db, api, test_database) -> None:
     client, selected = api
     cooperative_id, users, member_id = await _seed(db, test_database)
-    await _set_subaccount(client, selected, cooperative_id, users)
+    # Unique code: the session test DB keeps earlier cooperatives, and the
+    # webhook resolves the tenant by sub-account code first.
+    await _set_subaccount(client, selected, cooperative_id, users, code="ACCT_unit3_paid")
     created = await _create(client, selected, cooperative_id, users, member_id)
     reference = created.json()["reference"]
 
-    response = await _post_webhook(_webhook_body(reference, 500_000))
+    response = await _post_webhook(_webhook_body(reference, 500_000, code="ACCT_unit3_paid"))
 
     assert response.status_code == 200, response.text
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
@@ -353,11 +355,11 @@ async def test_webhook_links_and_marks_paid(db, api, test_database) -> None:
 async def test_webhook_underpayment_part_paid_and_pending(db, api, test_database) -> None:
     client, selected = api
     cooperative_id, users, member_id = await _seed(db, test_database)
-    await _set_subaccount(client, selected, cooperative_id, users)
+    await _set_subaccount(client, selected, cooperative_id, users, code="ACCT_unit3_part")
     created = await _create(client, selected, cooperative_id, users, member_id)
     reference = created.json()["reference"]
 
-    response = await _post_webhook(_webhook_body(reference, 450_000))
+    response = await _post_webhook(_webhook_body(reference, 450_000, code="ACCT_unit3_part"))
 
     assert response.status_code == 200, response.text
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
