@@ -380,6 +380,76 @@ export function recordCashDeposit(
   });
 }
 
+// Collection requests (Paystack unit 3). Hand-written typed calls in the
+// existing client style: the generated schema (gen:api) needs a running
+// backend to regenerate, and these routes return plain dicts.
+export type CollectionRequestStatus = "open" | "paid" | "part_paid" | "expired" | "failed";
+export type CollectionRequest = {
+  id: string;
+  member_id: string;
+  member_name: string;
+  member_no: string;
+  purpose: "savings" | "shares" | "dues" | "loan_repayment";
+  loan_id: string | null;
+  expected_amount_kobo: number;
+  provider: string;
+  reference: string | null;
+  channel: string;
+  status: CollectionRequestStatus;
+  expires_at: string | null;
+  account_number: string | null;
+  account_name: string | null;
+  bank_name: string | null;
+  checkout_url: string | null;
+  provider_account_expires_at: string | null;
+  payment_id: string | null;
+  paid_amount_kobo: number | null;
+  failure_reason: string | null;
+  created_by: string | null;
+  created_by_name: string;
+  created_at: string | null;
+};
+export type CollectionRequestBody = {
+  member_id: string;
+  purpose: CollectionRequest["purpose"];
+  loan_id: string | null;
+  amount_kobo: number;
+};
+
+export function getCollectionRequests(): Promise<CollectionRequest[]> {
+  return request<CollectionRequest[]>("/payments/collection-requests");
+}
+
+export function getCollectionRequest(requestId: string): Promise<CollectionRequest> {
+  return request<CollectionRequest>(
+    `/payments/collection-requests/${encodeURIComponent(requestId)}`,
+  );
+}
+
+export function createCollectionRequest(
+  body: CollectionRequestBody,
+  idempotencyKey: string,
+): Promise<CollectionRequest> {
+  return request<CollectionRequest>("/payments/collection-requests", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+export function setPaystackSubaccount(
+  subaccountCode: string,
+): Promise<{ provider: string; subaccount_code: string; status: string }> {
+  return request("/payments/paystack/subaccount", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subaccount_code: subaccountCode }),
+  });
+}
+
 export async function getMember(memberId: string): Promise<MemberDetail> {
   return unwrap(
     await api.GET("/members/{member_id}", { params: { path: { member_id: memberId } } }),
