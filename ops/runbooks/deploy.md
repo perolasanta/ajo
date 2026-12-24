@@ -11,6 +11,8 @@ The VPS holds only `/opt/ajo`, the Ajo Nginx vhost, and its certificate. Other A
 7. `docker compose up -d`
 8. Check `docker compose ps`, `curl --fail https://ajo.petbell.com.ng/api/v1/health`, and `curl --fail https://ajo.petbell.com.ng/api/v1/health/db`.
 
+After adding a new secret to `/opt/ajo/.env`, copy `ops/docker-compose.prod.yml` to `/opt/ajo/docker-compose.yml` if it changed, then run `docker compose up -d --force-recreate api` — `docker compose start` does not reload `.env`.
+
 ## Periodic database activity
 
 | Component | Interval | Queries database? |

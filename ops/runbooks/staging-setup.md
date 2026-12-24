@@ -175,6 +175,8 @@ Fill the three database lines. Each is a connection string for database `ajo_sta
 signatures; leave it empty until Paystack is configured (the webhook endpoint
 returns 503 while it is unset). Never commit or print its value.
 
+After adding a new secret to `/opt/ajo/.env`, copy `ops/docker-compose.prod.yml` to `/opt/ajo/docker-compose.yml` if it changed, then run `docker compose up -d --force-recreate api` — `docker compose start` does not reload `.env`.
+
 Common mistake: copying the owner line for the scheduler and changing only the password.
 The username must also change to `ajo_scheduler`.
 
