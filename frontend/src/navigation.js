@@ -15,6 +15,11 @@ export const navigation = [
     roles: ["officer", "treasurer", "admin", "auditor"],
   },
   {
+    name: "Collection requests",
+    path: "/collection-requests",
+    roles: ["officer", "treasurer", "admin", "auditor"],
+  },
+  {
     name: "Bank statements",
     path: "/bank-statements",
     roles: ["officer", "treasurer", "admin", "auditor"],
@@ -159,6 +164,7 @@ const routePatterns = [
   ["/share-register", /^\/share-register$/],
   ["/dividends", /^\/dividends(?:\/[^/]+)?$/],
   ["/payments", /^\/payments(?:\/[^/]+)?$/],
+  ["/collection-requests", /^\/collection-requests(?:\/[^/]+)?$/],
   ["/bank-statements", /^\/bank-statements(?:\/[^/]+)?$/],
   ["/loans", /^\/loans(?:\/[^/]+)?$/],
   ["/disbursements", /^\/disbursements(?:\/[^/]+)?$/],

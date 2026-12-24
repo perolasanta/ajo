@@ -61,6 +61,7 @@ const SharePurchasesPage = lazy(() => import("./pages/SharePurchasesPage"));
 const ShareRegisterPage = lazy(() => import("./pages/ShareRegisterPage"));
 const DividendsPage = lazy(() => import("./pages/DividendsPage"));
 const PaymentsPage = lazy(() => import("./pages/PaymentsPage"));
+const CollectionRequestsPage = lazy(() => import("./pages/CollectionRequestsPage"));
 const PaymentReceiptPage = lazy(() => import("./pages/PaymentReceiptPage"));
 const AccountPage = lazy(() => import("./pages/AccountPage"));
 
@@ -429,6 +430,8 @@ export default function App() {
         <Route path="/members" element={<MembersPage />} />
         <Route path="/payments" element={<PaymentsPage />} />
         <Route path="/payments/:paymentId" element={<PaymentReceiptPage />} />
+        <Route path="/collection-requests" element={<CollectionRequestsPage />} />
+        <Route path="/collection-requests/:requestId" element={<CollectionRequestsPage />} />
         <Route path="/bank-statements" element={<BankStatementsPage />} />
         <Route path="/payments/bank-statements" element={<BankStatementsPage />} />
         <Route path="/withdrawal-requests" element={<WithdrawalRequestsPage />} />
