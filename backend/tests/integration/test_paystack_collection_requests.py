@@ -63,9 +63,7 @@ class CountingFakeProvider(FakeProvider):
 
 
 async def _seed(db: asyncpg.Connection, *, email: str | None = "member@example.test"):
-    cooperative_id, officer, treasurer, member_id, _accounts = await setup_tenant(
-        db, roles=ROLES
-    )
+    cooperative_id, officer, treasurer, member_id, _accounts = await setup_tenant(db, roles=ROLES)
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
     await db.execute(
         "INSERT INTO tenant_directory(slug, cooperative_id) VALUES($1, $2)",
@@ -91,8 +89,13 @@ async def _seed(db: asyncpg.Connection, *, email: str | None = "member@example.t
 
 def _session(cooperative_id: uuid.UUID, user_id: uuid.UUID, role: str) -> CurrentSession:
     return CurrentSession(
-        cooperative_id, "collection-test", uuid.uuid4(), user_id,
-        f"{role}@example.test", (role,), bytes(32),
+        cooperative_id,
+        "collection-test",
+        uuid.uuid4(),
+        user_id,
+        f"{role}@example.test",
+        (role,),
+        bytes(32),
     )
 
 
@@ -119,8 +122,16 @@ async def _set_subaccount(client, selected, cooperative_id, users, code="ACCT_un
     return response
 
 
-async def _create(client, selected, cooperative_id, users, member_id, role="officer",
-                  key="collect-1", amount=500_000):
+async def _create(
+    client,
+    selected,
+    cooperative_id,
+    users,
+    member_id,
+    role="officer",
+    key="collect-1",
+    amount=500_000,
+):
     selected["current"] = _session(cooperative_id, users[role], role)
     return await client.post(
         "/api/v1/payments/collection-requests",
@@ -131,10 +142,12 @@ async def _create(client, selected, cooperative_id, users, member_id, role="offi
 
 async def _count(db, cooperative_id, table):
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
-    return int(await db.fetchval(
-        f"SELECT count(*) FROM {table} WHERE cooperative_id=$1",  # noqa: S608
-        cooperative_id,
-    ))
+    return int(
+        await db.fetchval(
+            f"SELECT count(*) FROM {table} WHERE cooperative_id=$1",  # noqa: S608
+            cooperative_id,
+        )
+    )
 
 
 async def test_create_returns_details_and_24h_expiry(db, api) -> None:
@@ -256,7 +269,8 @@ async def test_expired_request_reads_as_expired(db, api) -> None:
     await db.execute(
         "UPDATE payment_collection_requests SET expires_at=now() - interval '1 hour' "
         "WHERE cooperative_id=$1 AND id=$2",
-        cooperative_id, uuid.UUID(request_id),
+        cooperative_id,
+        uuid.UUID(request_id),
     )
     selected["current"] = _session(cooperative_id, users["auditor"], "auditor")
     response = await client.get(f"/api/v1/payments/collection-requests/{request_id}")
@@ -337,8 +351,7 @@ async def test_webhook_underpayment_part_paid_and_pending(db, api) -> None:
     assert response.status_code == 200, response.text
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
     request = await db.fetchrow(
-        "SELECT status, paid_amount_kobo FROM payment_collection_requests "
-        "WHERE cooperative_id=$1",
+        "SELECT status, paid_amount_kobo FROM payment_collection_requests WHERE cooperative_id=$1",
         cooperative_id,
     )
     payment = await db.fetchrow(
