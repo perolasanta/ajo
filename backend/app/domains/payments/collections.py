@@ -242,10 +242,7 @@ async def create_collection_request(
             raise NotFound("Member not found")
         email = (member["email"] or "").strip()
         if not email:
-            raise UnprocessableEntity(
-                "Member has no email address; Paystack requires an email to "
-                "create a collection request"
-            )
+            raise UnprocessableEntity("Member has no email address; add one first")
         if purpose == "loan_repayment":
             loan_member = await session.scalar(
                 text("SELECT member_id FROM loans WHERE cooperative_id = :cid AND id = :loan"),
