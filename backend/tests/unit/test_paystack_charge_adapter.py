@@ -71,11 +71,18 @@ async def test_create_charge_success_sends_transfer_payload() -> None:
     assert seen["auth"] == f"Bearer {SECRET}"
     body = seen["body"]
     assert isinstance(body, dict)
+    # Exact body: only fields Paystack accepts for a bank-transfer charge.
+    assert set(body) == {"email", "amount", "reference", "subaccount", "bank_transfer"}
     assert body["email"] == "member@example.test"
-    assert body["amount"] == "500000"
+    assert body["amount"] == 500000
+    assert isinstance(body["amount"], int)
     assert body["reference"] == REFERENCE
+    assert isinstance(body["subaccount"], str)
     assert body["subaccount"] == "ACCT_test123"
-    assert body["bank_transfer"] == {"account_expires_at": EXPIRES.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    assert body["bank_transfer"] == {
+        "account_expires_at": EXPIRES.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    }
+    assert SECRET not in json.dumps(body)
     assert channel.channel == "bank_transfer"
     assert channel.reference == REFERENCE
     assert channel.account_number == "1260257501"
@@ -84,13 +91,28 @@ async def test_create_charge_success_sends_transfer_payload() -> None:
     assert channel.expires_at == EXPIRES
 
 
-async def test_create_charge_4xx_is_rejected_without_secret() -> None:
+async def test_create_charge_4xx_is_rejected_without_secret(caplog) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(400, json={"status": False, "message": "Invalid subaccount"})
 
-    with pytest.raises(ProviderRejectedError) as excinfo:
+    with caplog.at_level(logging.DEBUG), pytest.raises(ProviderRejectedError) as excinfo:
+        await _create(_provider(handler))
+    # Paystack's own message is surfaced safely in the error and the log.
+    assert "Invalid subaccount" in str(excinfo.value)
+    assert "Invalid subaccount" in caplog.text
+    assert SECRET not in str(excinfo.value)
+    assert SECRET not in caplog.text
+
+
+async def test_create_charge_4xx_message_truncated_and_secret_redacted(caplog) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"status": False, "message": f"{SECRET} " + "x" * 500})
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(ProviderRejectedError) as excinfo:
         await _create(_provider(handler))
     assert SECRET not in str(excinfo.value)
+    assert SECRET not in caplog.text
+    assert len(str(excinfo.value)) <= 260
 
 
 async def test_create_charge_5xx_is_provider_down() -> None:
