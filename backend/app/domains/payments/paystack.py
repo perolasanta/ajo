@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -30,6 +31,8 @@ from app.domains.payments.providers import (
     WebhookSignatureError,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def _kobo(value: Any, field: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
@@ -47,6 +50,23 @@ def _subaccount_code(data: Mapping[str, Any]) -> str | None:
         return subaccount.strip()
     code = data.get("subaccount_code")
     return code.strip() if isinstance(code, str) and code.strip() else None
+
+
+def _safe_provider_message(response: httpx.Response, secret_key: str) -> str | None:
+    """Paystack's own ``message`` from a 4xx body, safe to log and return.
+
+    Truncated to 200 chars; the secret key is redacted if it ever appears.
+    Headers and the rest of the body are never included.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    message = body.get("message") if isinstance(body, dict) else None
+    if not isinstance(message, str) or not message.strip():
+        return None
+    cleaned = message.strip().replace(secret_key, "[redacted]")[:200]
+    return cleaned or None
 
 
 def _paid_at(value: Any) -> datetime | None:
@@ -162,29 +182,34 @@ class PaystackProvider:
                 "Paystack collection creation supports bank transfer only in this unit"
             )
         if not email or not email.strip():
-            raise ProviderRejectedError("Member email is required to create a collection")
+            raise ProviderRejectedError("Member has no email address; add one first")
         if amount_kobo <= 0:
             raise ProviderRejectedError("Collection amount must be positive kobo")
+        # Paystack enforces 15 minutes to 8 hours for the temporary
+        # account; clamp inside that window (a minute under the cap, so
+        # transit time cannot push it past 8 hours at Paystack).
+        now = datetime.now(UTC)
         account_expires_at = expires_at
-        cap = datetime.now(UTC) + timedelta(hours=8)
+        if account_expires_at is not None and account_expires_at.tzinfo is None:
+            account_expires_at = account_expires_at.replace(tzinfo=UTC)
+        cap = now + timedelta(hours=8) - timedelta(minutes=1)
+        floor = now + timedelta(minutes=15)
         if account_expires_at is None or account_expires_at > cap:
             account_expires_at = cap
-        if account_expires_at.tzinfo is None:
-            account_expires_at = account_expires_at.replace(tzinfo=UTC)
+        elif account_expires_at < floor:
+            account_expires_at = floor
+        # Only fields Paystack accepts for a bank-transfer charge, in the
+        # accepted types: integer kobo amount, top-level subaccount code,
+        # ISO 8601 UTC expiry. No metadata: the ids live on our row.
+        _ = (cooperative_id, member_id, purpose, metadata)
         payload: dict[str, Any] = {
             "email": email.strip(),
-            "amount": str(amount_kobo),
+            "amount": amount_kobo,
             "reference": reference,
             "bank_transfer": {
                 "account_expires_at": account_expires_at.astimezone(UTC).strftime(
-                    "%Y-%m-%dT%H:%M:%SZ"
+                    "%Y-%m-%dT%H:%M:%S.000Z"
                 )
-            },
-            "metadata": {
-                "cooperative_id": str(cooperative_id),
-                "member_id": str(member_id),
-                "purpose": purpose,
-                **(dict(metadata) if metadata else {}),
             },
         }
         if subaccount_code:
@@ -210,6 +235,14 @@ class PaystackProvider:
         if response.status_code >= 500:
             raise ProviderDownError("Paystack is unavailable")
         if response.status_code >= 400:
+            reason = _safe_provider_message(response, self._secret_key)
+            logger.warning(
+                "Paystack charge rejected: status=%s message=%s",
+                response.status_code,
+                reason or "(no message)",
+            )
+            if reason:
+                raise ProviderRejectedError(f"Paystack rejected the collection request: {reason}")
             raise ProviderRejectedError("Paystack rejected the collection request")
         try:
             body = response.json()

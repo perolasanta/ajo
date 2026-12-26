@@ -265,7 +265,7 @@ async def test_member_without_email_fails_clearly(db, api, test_database) -> Non
     response = await _create(client, selected, cooperative_id, users, member_id)
 
     assert response.status_code == 422, response.text
-    assert "email" in response.text.lower()
+    assert "Member has no email address; add one first" in response.text
     assert selected["provider"].calls == 0
     assert await _count(db, cooperative_id, "payment_collection_requests") == 0
 
