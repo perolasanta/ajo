@@ -25,6 +25,7 @@ from app.core.db import transaction
 from app.core.errors import AppError, Conflict, Forbidden, NotFound, UnprocessableEntity
 from app.domains.audit.service import append_audit
 from app.domains.auth.service import CurrentSession
+from app.domains.notifications.outbox import enqueue_collection_pay_details
 from app.domains.payments.providers import (
     CollectionProvider,
     CollectionProviderError,
@@ -63,7 +64,10 @@ _SELECT = """
            r.provider_account_expires_at, r.paid_amount_kobo,
            r.failure_reason, r.created_by, r.created_at,
            creator.full_name AS creator_full_name,
-           (creator.id IS NOT NULL) AS creator_exists
+           (creator.id IS NOT NULL) AS creator_exists,
+           EXISTS (SELECT 1 FROM member_telegram_links link
+                    WHERE link.cooperative_id = r.cooperative_id
+                      AND link.member_id = r.member_id) AS member_on_telegram
       FROM payment_collection_requests r
       JOIN members m ON m.cooperative_id = r.cooperative_id AND m.id = r.member_id
       LEFT JOIN users creator
@@ -74,7 +78,12 @@ _SELECT = """
 
 def _request_dict(row: Any) -> dict[str, Any]:
     status = str(row["status"])
+    # One expiry only: the earlier of the request expiry and the
+    # provider's transfer-account expiry (Paystack caps at 8 hours).
     expires_at = row["expires_at"]
+    provider_expires_at = row["provider_account_expires_at"]
+    if provider_expires_at is not None and (expires_at is None or provider_expires_at < expires_at):
+        expires_at = provider_expires_at
     if status == "open" and expires_at is not None and expires_at <= datetime.now(UTC):
         status = "expired"
     if row["created_by"] is None or not row["creator_exists"]:
@@ -98,11 +107,7 @@ def _request_dict(row: Any) -> dict[str, Any]:
         "account_name": row["account_name"],
         "bank_name": row["bank_name"],
         "checkout_url": row["checkout_url"],
-        "provider_account_expires_at": (
-            row["provider_account_expires_at"].isoformat()
-            if row["provider_account_expires_at"]
-            else None
-        ),
+        "member_on_telegram": bool(row["member_on_telegram"]),
         "payment_id": str(row["payment_id"]) if row["payment_id"] else None,
         "paid_amount_kobo": row["paid_amount_kobo"],
         "failure_reason": row["failure_reason"],
@@ -357,6 +362,24 @@ async def create_collection_request(
                 "account_expires": channel.expires_at,
                 "cid": cid,
                 "id": request_id,
+            },
+        )
+        effective_expiry = expires_at
+        if channel.expires_at is not None and channel.expires_at < effective_expiry:
+            effective_expiry = channel.expires_at
+        await enqueue_collection_pay_details(
+            session,
+            cooperative_id=cid,
+            member_id=member_id,
+            request_id=request_id,
+            payload={
+                "request_id": str(request_id),
+                "purpose": purpose,
+                "amount_kobo": amount_kobo,
+                "bank_name": channel.bank_name,
+                "account_number": channel.account_number,
+                "account_name": channel.account_name,
+                "expires_at": effective_expiry.astimezone(UTC).isoformat(),
             },
         )
         await append_audit(

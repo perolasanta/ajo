@@ -100,7 +100,7 @@ const openRequest = {
   account_name: "Ada Okafor",
   bank_name: "Wema Bank",
   checkout_url: null,
-  provider_account_expires_at: "2026-12-25T18:00:00Z",
+  member_on_telegram: false,
   payment_id: null,
   paid_amount_kobo: null,
   failure_reason: null,
@@ -229,8 +229,10 @@ test("created request pay details show bank, account, amount, expiry and copy bu
   assert.match(html, /Wema Bank/);
   assert.match(html, /0123456789/);
   assert.match(html, /₦1,000\.50/);
-  assert.match(html, /Request expires/);
-  assert.match(html, /Transfer account expires/);
+  assert.match(html, /Expires/);
+  assert.doesNotMatch(html, /Transfer account expires/);
+  assert.doesNotMatch(html, /Request expires/);
+  assert.match(html, /Member not on Telegram/);
   assert.match(html, /Copy account number/);
   assert.ok(buttons.some((button) => /Copy account number/.test(button.text)));
 });

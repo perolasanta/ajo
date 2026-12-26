@@ -427,3 +427,139 @@ async def test_subaccount_endpoint_admin_only_and_audited(db, api, test_database
         )
     }
     assert "payment_provider_account_updated" in actions
+
+
+class ShorterExpiryProvider(CountingFakeProvider):
+    """FakeProvider whose transfer account expires before the request."""
+
+    async def create_collection_channel(self, **kwargs: Any):
+        channel = await super().create_collection_channel(**kwargs)
+        from dataclasses import replace
+
+        return replace(channel, expires_at=datetime.now(UTC) + timedelta(hours=2))
+
+
+class FakeTelegramSender:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+
+    async def send(self, chat_id: str, message: str) -> None:
+        self.sent.append((chat_id, message))
+
+
+async def _link_member_telegram(db, cooperative_id, member_id, chat_id: str) -> None:
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    await db.execute(
+        "INSERT INTO member_telegram_links(cooperative_id, member_id, chat_id) VALUES($1,$2,$3)",
+        cooperative_id,
+        member_id,
+        chat_id,
+    )
+
+
+async def _notifications(db, cooperative_id):
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    return await db.fetch(
+        "SELECT member_id, recipient_user_id, kind, channel, payload_encrypted "
+        "FROM notifications WHERE cooperative_id=$1 ORDER BY created_at",
+        cooperative_id,
+    )
+
+
+async def test_provider_shorter_expiry_is_the_only_expiry_shown(db, api, test_database) -> None:
+    client, selected = api
+    selected["provider"] = ShorterExpiryProvider()
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    await _set_subaccount(client, selected, cooperative_id, users, code="ACCT_3d_short")
+    before = datetime.now(UTC)
+
+    response = await _create(client, selected, cooperative_id, users, member_id)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    expires_at = datetime.fromisoformat(body["expires_at"])
+    assert before + timedelta(hours=1, minutes=59) <= expires_at
+    assert expires_at <= datetime.now(UTC) + timedelta(hours=2, minutes=1)
+    assert "provider_account_expires_at" not in body
+    assert body["member_on_telegram"] is False
+    assert await _notifications(db, cooperative_id) == []
+    assert await _count(db, cooperative_id, "journal_entries") == 0
+
+
+async def test_pay_details_queued_once_to_linked_member_only(db, api, test_database) -> None:
+    from app.core.config import Settings
+    from app.domains.notifications.outbox import decrypt_payload
+    from app.worker.outbox import process_next_notification
+
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    await _set_subaccount(client, selected, cooperative_id, users, code="ACCT_3d_tg")
+    chat_id = f"chat-{cooperative_id.hex}"
+    await _link_member_telegram(db, cooperative_id, member_id, chat_id)
+
+    first = await _create(client, selected, cooperative_id, users, member_id)
+    second = await _create(client, selected, cooperative_id, users, member_id)
+
+    assert first.status_code == 200, first.text
+    assert second.json()["id"] == first.json()["id"]
+    assert first.json()["member_on_telegram"] is True
+    rows = await _notifications(db, cooperative_id)
+    member_rows = [row for row in rows if row["kind"] == "collection_pay_details"]
+    assert len(member_rows) == 1
+    assert member_rows[0]["member_id"] == member_id
+    assert member_rows[0]["recipient_user_id"] is None
+    assert member_rows[0]["channel"] == "telegram"
+    payload = decrypt_payload(member_rows[0]["payload_encrypted"])
+    assert payload["account_number"] == first.json()["account_number"]
+    # No staff alert carries the pay details.
+    for row in rows:
+        if row["recipient_user_id"] is not None:
+            staff_payload = decrypt_payload(row["payload_encrypted"])
+            assert first.json()["account_number"] not in json.dumps(staff_payload)
+
+    sender = FakeTelegramSender()
+    runtime = get_settings()
+    worker_settings = Settings(
+        app_env=runtime.app_env,
+        secret_key=runtime.secret_key,
+        encryption_key=runtime.encryption_key,
+        public_base_url="https://ajo.example.test",
+        telegram_enabled=True,
+    )
+    for _ in range(20):
+        if sender.sent or not await process_next_notification(
+            cooperative_id, {"telegram": sender}, worker_settings
+        ):
+            break
+    assert len(sender.sent) == 1
+    sent_chat, message = sender.sent[0]
+    assert sent_chat == chat_id
+    assert "savings" in message.lower()
+    assert "5,000" in message
+    assert first.json()["bank_name"] in message
+    assert first.json()["account_number"] in message
+    assert first.json()["account_name"] in message
+    assert "officer or treasurer confirms" in message
+    assert await _count(db, cooperative_id, "journal_entries") == 0
+    assert await _count(db, cooperative_id, "payments") == 0
+
+
+async def test_member_message_is_cooperative_isolated(db, api, test_database) -> None:
+    client, selected = api
+    coop_a, users_a, member_a = await _seed(db, test_database)
+    await _set_subaccount(client, selected, coop_a, users_a, code="ACCT_3d_a")
+    await _link_member_telegram(db, coop_a, member_a, f"chat-a-{coop_a.hex}")
+    coop_b, users_b, member_b = await _seed(db, test_database)
+    await _set_subaccount(client, selected, coop_b, users_b, code="ACCT_3d_b")
+
+    created_b = await _create(client, selected, coop_b, users_b, member_b)
+    assert created_b.status_code == 200, created_b.text
+    assert created_b.json()["member_on_telegram"] is False
+    assert await _notifications(db, coop_b) == []
+    created_a = await _create(client, selected, coop_a, users_a, member_a)
+    assert created_a.status_code == 200, created_a.text
+    rows_a = await _notifications(db, coop_a)
+    assert [row["kind"] for row in rows_a] == ["collection_pay_details"]
+    assert rows_a[0]["member_id"] == member_a
+    assert await _count(db, coop_a, "journal_entries") == 0
+    assert await _count(db, coop_b, "journal_entries") == 0

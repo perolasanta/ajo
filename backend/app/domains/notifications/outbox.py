@@ -150,6 +150,50 @@ async def enqueue_notification(
     return notification_id
 
 
+COLLECTION_PAY_DETAILS = "collection_pay_details"
+_COLLECTION_PAY_DETAILS_NAMESPACE = uuid.UUID("6ba7b811-9dad-11d1-80b4-00c04fd430c8")
+
+
+async def enqueue_collection_pay_details(
+    session: AsyncSession,
+    *,
+    cooperative_id: uuid.UUID,
+    member_id: uuid.UUID,
+    request_id: uuid.UUID,
+    payload: dict[str, Any],
+) -> bool:
+    """Queue pay details to the member's linked Telegram chat, once.
+
+    Member-facing kind (not a staff ACTION_SPECS kind): the row carries
+    member_id with no recipient_user_id, so staff alerts never contain
+    these details. The notification id is derived from the collection
+    request id, so a duplicate creation attempt cannot queue a second
+    message. Returns False when the member has no linked chat.
+    """
+    linked = await session.scalar(
+        text("SELECT 1 FROM member_telegram_links WHERE cooperative_id=:cid AND member_id=:member"),
+        {"cid": cooperative_id, "member": member_id},
+    )
+    if linked is None:
+        return False
+    await session.execute(
+        text(
+            """INSERT INTO notifications
+              (id,cooperative_id,member_id,kind,channel,template_version,payload_encrypted)
+              VALUES(:id,:cid,:member,:kind,'telegram','v1',:payload)
+              ON CONFLICT (id) DO NOTHING"""
+        ),
+        {
+            "id": uuid.uuid5(_COLLECTION_PAY_DETAILS_NAMESPACE, str(request_id)),
+            "cid": cooperative_id,
+            "member": member_id,
+            "kind": COLLECTION_PAY_DETAILS,
+            "payload": encrypt_payload(payload),
+        },
+    )
+    return True
+
+
 async def get_eligible_action_recipients(
     session: AsyncSession,
     cooperative_id: uuid.UUID,

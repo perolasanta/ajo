@@ -120,16 +120,9 @@ export function CollectionPayDetails({ request: item }: { request: CollectionReq
           </dd>
         </div>
         <div>
-          <dt className="text-muted">Request expires</dt>
+          <dt className="text-muted">Expires</dt>
           <dd className="font-medium">{formatExpiry(item.expires_at)}</dd>
         </div>
-        {item.provider_account_expires_at &&
-          item.provider_account_expires_at !== item.expires_at && (
-            <div>
-              <dt className="text-muted">Transfer account expires</dt>
-              <dd className="font-medium">{formatExpiry(item.provider_account_expires_at)}</dd>
-            </div>
-          )}
       </dl>
       {item.checkout_url && (
         <p className="mt-3 text-sm">
@@ -137,6 +130,9 @@ export function CollectionPayDetails({ request: item }: { request: CollectionReq
             Open payment link
           </a>
         </p>
+      )}
+      {!item.member_on_telegram && (
+        <p className="mt-3 text-sm text-muted">Member not on Telegram</p>
       )}
       <p className="mt-3 text-sm text-muted">
         The payment appears in Payments as pending after the transfer arrives. A different officer
@@ -230,7 +226,8 @@ export function CollectionCreateForm({
     <Card className="mb-6 max-w-3xl">
       <h2 className="font-serif text-xl font-semibold">New collection request</h2>
       <p className="mt-1 text-sm text-muted">
-        Create a temporary transfer account for a member payment. It expires after 24 hours.
+        Create a temporary transfer account for a member payment. The expiry shown is when the
+        transfer account stops working.
       </p>
       {formError && (
         <p

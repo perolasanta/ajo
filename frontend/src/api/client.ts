@@ -401,7 +401,7 @@ export type CollectionRequest = {
   account_name: string | null;
   bank_name: string | null;
   checkout_url: string | null;
-  provider_account_expires_at: string | null;
+  member_on_telegram: boolean;
   payment_id: string | null;
   paid_amount_kobo: number | null;
   failure_reason: string | null;
