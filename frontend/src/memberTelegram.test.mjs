@@ -70,7 +70,7 @@ test("rejected status shows error and Retry", () => {
     data: {},
   });
   assert.match(html, /Network offline|Please try again/);
-  assert.ok(buttons.some((button) => button.text === "Retry"));
+  assert.ok(buttons.some((button) => button.text === "Try again"));
 });
 
 test("not linked shows Create link code for officer and treasurer", () => {
