@@ -47,6 +47,20 @@ characters after saving (no read endpoint exists yet). Hand-written typed
 client calls are used until `gen:api` can run against a live backend. No
 backend, route, role or API behaviour changed.
 
+Implemented: unit 3d (expiry fix and member Telegram details) is done — the
+adapter sends `account_expires_at` equal to the collection request expiry
+(Paystack caps the temporary account at 8 hours and returns the earlier
+time, which is stored); the API and screen show one expiry only, the
+earlier of the two. After creation, pay details are queued once to the
+member only (existing notification outbox/worker, Telegram channel, kind
+`collection_pay_details`, notification id derived from the request id)
+when the member has a linked chat in `member_telegram_links` (migration
+`0052`; no member link existed before — staff `telegram_links` is
+separate); otherwise the detail shows "Member not on Telegram". Staff
+alerts never carry the details. Plan: unit 3e (member starts payment
+from the bot, including member Telegram linking) and unit 3b (dedicated
+permanent virtual accounts).
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,

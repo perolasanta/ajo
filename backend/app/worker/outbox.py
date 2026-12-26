@@ -19,7 +19,7 @@ from sqlalchemy import text
 from app.core.config import Settings, get_settings
 from app.core.db import connection, transaction
 from app.domains.notifications.eligibility import ACTION_SPECS
-from app.domains.notifications.outbox import decrypt_payload
+from app.domains.notifications.outbox import COLLECTION_PAY_DETAILS, decrypt_payload
 from app.worker.email_sender import PermanentEmailDeliveryError, build_action_email
 from app.worker.smtp_email_sender import RetryableEmailDeliveryError
 from app.worker.telegram_sender import TelegramRateLimited, TelegramRejected
@@ -242,6 +242,58 @@ def _telegram_message(claim: ClaimedNotification, payload: dict[str, Any]) -> st
     return f"{message} {link}"
 
 
+async def _member_telegram_destination(claim: ClaimedNotification) -> str:
+    if claim.member_id is None:
+        raise PermanentDeliveryError("invalid_telegram_recipient_reference")
+    async with transaction(claim.cooperative_id) as session:
+        destination = (
+            await session.execute(
+                text(
+                    "SELECT chat_id FROM member_telegram_links "
+                    "WHERE cooperative_id=:cid AND member_id=:member_id"
+                ),
+                {"cid": claim.cooperative_id, "member_id": claim.member_id},
+            )
+        ).scalar_one_or_none()
+    if not isinstance(destination, str) or not destination:
+        raise PermanentDeliveryError("telegram_link_missing")
+    return destination
+
+
+def _collection_pay_details_message(payload: dict[str, Any]) -> str:
+    purpose = payload.get("purpose")
+    amount_kobo = payload.get("amount_kobo")
+    bank_name = payload.get("bank_name")
+    account_number = payload.get("account_number")
+    account_name = payload.get("account_name")
+    expires_at = payload.get("expires_at")
+    if (
+        not isinstance(purpose, str)
+        or not purpose
+        or not isinstance(amount_kobo, int)
+        or isinstance(amount_kobo, bool)
+        or amount_kobo <= 0
+        or not isinstance(bank_name, str)
+        or not bank_name
+        or not isinstance(account_number, str)
+        or not account_number
+        or not isinstance(expires_at, str)
+        or not expires_at
+    ):
+        raise PermanentDeliveryError("invalid_collection_pay_details_payload")
+    amount = f"\u20a6{amount_kobo // 100:,}.{amount_kobo % 100:02d}"
+    lines = [
+        f"Pay your {purpose.replace('_', ' ')} of {amount} by bank transfer:",
+        f"Bank: {bank_name}",
+        f"Account number: {account_number}",
+    ]
+    if isinstance(account_name, str) and account_name:
+        lines.append(f"Account name: {account_name}")
+    lines.append(f"Expires: {expires_at}")
+    lines.append("Your payment will be credited after an officer or treasurer confirms it.")
+    return "\n".join(lines)
+
+
 def _masked_recipient_fields(channel: str, recipient: str | None) -> dict[str, str]:
     if channel != "email" or recipient is None:
         return {}
@@ -396,8 +448,12 @@ async def process_next_notification(
             sender = senders.get("telegram")
             if sender is None:
                 raise PermanentDeliveryError("telegram_delivery_disabled")
-            recipient = await _telegram_destination(claim)
-            await sender.send(recipient, _telegram_message(claim, payload))
+            if claim.kind == COLLECTION_PAY_DETAILS:
+                recipient = await _member_telegram_destination(claim)
+                await sender.send(recipient, _collection_pay_details_message(payload))
+            else:
+                recipient = await _telegram_destination(claim)
+                await sender.send(recipient, _telegram_message(claim, payload))
         else:
             raise PermanentDeliveryError("unsupported_notification_channel")
     except PermanentEmailDeliveryError as exc:
@@ -432,6 +488,19 @@ async def process_next_notification(
             **_masked_recipient_fields(claim.channel, recipient),
         )
     except TelegramRejected as exc:
+        if claim.kind == COLLECTION_PAY_DETAILS and claim.member_id is not None:
+            async with transaction(claim.cooperative_id) as session:
+                await session.execute(
+                    text(
+                        "DELETE FROM member_telegram_links WHERE cooperative_id=:cid "
+                        "AND member_id=:member_id AND chat_id=:chat_id"
+                    ),
+                    {
+                        "cid": claim.cooperative_id,
+                        "member_id": claim.member_id,
+                        "chat_id": recipient,
+                    },
+                )
         if claim.recipient_user_id is not None:
             async with transaction(claim.cooperative_id) as session:
                 await session.execute(

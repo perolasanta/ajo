@@ -173,9 +173,10 @@ class PaystackProvider:
     ) -> CollectionChannel:
         """Create a temporary pay-with-transfer account via POST /charge.
 
-        Paystack caps the temporary account expiry at 8 hours, so the
-        account expiry sent here is capped even when the collection
-        request itself lives for 24 hours.
+        The account expiry sent is the collection request expiry.
+        Paystack caps the temporary account at 8 hours (a value over
+        8 hours defaults to 8 hours), so the returned expiry may be
+        earlier; the caller stores it and shows only the earlier time.
         """
         if channel != "bank_transfer":
             raise ProviderRejectedError(
@@ -185,19 +186,11 @@ class PaystackProvider:
             raise ProviderRejectedError("Member has no email address; add one first")
         if amount_kobo <= 0:
             raise ProviderRejectedError("Collection amount must be positive kobo")
-        # Paystack enforces 15 minutes to 8 hours for the temporary
-        # account; clamp inside that window (a minute under the cap, so
-        # transit time cannot push it past 8 hours at Paystack).
-        now = datetime.now(UTC)
         account_expires_at = expires_at
-        if account_expires_at is not None and account_expires_at.tzinfo is None:
+        if account_expires_at is None:
+            account_expires_at = datetime.now(UTC) + timedelta(hours=8)
+        elif account_expires_at.tzinfo is None:
             account_expires_at = account_expires_at.replace(tzinfo=UTC)
-        cap = now + timedelta(hours=8) - timedelta(minutes=1)
-        floor = now + timedelta(minutes=15)
-        if account_expires_at is None or account_expires_at > cap:
-            account_expires_at = cap
-        elif account_expires_at < floor:
-            account_expires_at = floor
         # Only fields Paystack accepts for a bank-transfer charge, in the
         # accepted types: integer kobo amount, top-level subaccount code,
         # ISO 8601 UTC expiry. No metadata: the ids live on our row.
