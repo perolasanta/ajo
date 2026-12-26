@@ -177,3 +177,46 @@ async def test_create_charge_requires_email() -> None:
             subaccount_code="ACCT_test123",
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         )
+
+
+async def test_create_charge_sends_request_expiry_and_stores_provider_cap() -> None:
+    request_expiry = (datetime.now(UTC) + timedelta(hours=24)).replace(microsecond=0)
+    provider_expiry = request_expiry - timedelta(hours=16)
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "status": True,
+                "data": {
+                    "reference": REFERENCE,
+                    "status": "pending_bank_transfer",
+                    "account_name": "TEST-MANAGED-ACCOUNT",
+                    "account_number": "1260257501",
+                    "bank": {"name": "Test Bank"},
+                    "account_expires_at": provider_expiry.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                },
+            },
+        )
+
+    channel = await _provider(handler).create_collection_channel(
+        cooperative_id=uuid.uuid4(),
+        member_id=uuid.uuid4(),
+        purpose="savings",
+        amount_kobo=500_000,
+        reference=REFERENCE,
+        channel="bank_transfer",
+        email="member@example.test",
+        subaccount_code="ACCT_test123",
+        expires_at=request_expiry,
+    )
+    body = seen["body"]
+    assert isinstance(body, dict)
+    # Sent equal to the request expiry; Paystack caps it (docs: >8h defaults
+    # to 8h) and the returned, earlier time is what we store.
+    assert body["bank_transfer"] == {
+        "account_expires_at": request_expiry.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    }
+    assert channel.expires_at == provider_expiry
