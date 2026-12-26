@@ -61,6 +61,20 @@ alerts never carry the details. Plan: unit 3e (member starts payment
 from the bot, including member Telegram linking) and unit 3b (dedicated
 permanent virtual accounts).
 
+Implemented: unit 3e-1 (member Telegram linking) is done — an officer or
+treasurer creates a single-use, hashed, 24-hour link code for a member
+(`member_telegram_link_tokens`, migration `0053`, copying the staff
+pattern; rate limited like the staff one, refused when already linked,
+audit `member_telegram_link_created` without the code); the member sends
+`/start CODE` to the bot, the `/start` handler links that chat in
+`member_telegram_links` (unique per member and per chat), burns the code
+and audits `member_telegram_linked`, with staff linking unchanged.
+Officers/treasurers can read link status (never a chat id) and unlink
+(audit `member_telegram_unlinked`) from the Telegram box in the Channels
+tab of the member detail page. Linked members now receive unit 3d's
+`collection_pay_details` message. Member starts payment from the bot
+remains the rest of unit 3e; dedicated accounts remain unit 3b.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,

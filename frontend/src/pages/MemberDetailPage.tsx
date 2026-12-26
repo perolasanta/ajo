@@ -171,7 +171,11 @@ export default function MemberDetailPage() {
           </Tabs.Content>
         )}
         <Tabs.Content value="channels">
-          <ComingSoon title="Coming soon" detail="Channel binding is not available yet." />
+          {canAct ? (
+            <MemberTelegramBox memberId={member.id} roles={session.data?.roles ?? []} />
+          ) : (
+            <ComingSoon title="Coming soon" detail="Channel binding is not available yet." />
+          )}
         </Tabs.Content>
       </Tabs.Root>
     </>
@@ -507,6 +511,153 @@ function Paginated({
         </div>
       </div>
     </div>
+  );
+}
+export function MemberTelegramBox({
+  memberId,
+  roles,
+  initialCode = "",
+  initialConfirmingUnlink = false,
+}: {
+  memberId: string;
+  roles: string[];
+  initialCode?: string;
+  initialConfirmingUnlink?: boolean;
+}) {
+  const client = useQueryClient();
+  const canManage = roles.includes("officer") || roles.includes("treasurer");
+  const status = useQuery({
+    queryKey: ["member-telegram", memberId],
+    queryFn: () => request<{ linked: boolean }>(`/members/${memberId}/telegram`),
+    enabled: canManage,
+  });
+  const [code, setCode] = useState(initialCode);
+  const [copied, setCopied] = useState(false);
+  const [confirmingUnlink, setConfirmingUnlink] = useState(initialConfirmingUnlink);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!canManage) return null;
+  const refresh = () => client.invalidateQueries({ queryKey: ["member-telegram", memberId] });
+  const createCode = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setCopied(false);
+    try {
+      const result = await request<{ code: string }>(`/members/${memberId}/telegram/link-token`, {
+        method: "POST",
+      });
+      setCode(result.code);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The code could not be created. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const unlink = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/members/${memberId}/telegram`, { method: "DELETE" });
+      setCode("");
+      setConfirmingUnlink(false);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unlinking failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+    } catch {
+      setError("Copy failed. Please copy the code manually.");
+    }
+  };
+  return (
+    <Card className="p-4">
+      <h2 className="font-serif text-lg font-semibold">Telegram</h2>
+      {status.isPending ? (
+        <div className="mt-3" aria-label="Loading">
+          <Skeleton className="h-5 w-32" />
+        </div>
+      ) : status.isError ? (
+        <div className="mt-3">
+          <ErrorState
+            title="Telegram status could not be loaded"
+            detail={status.error instanceof ApiError ? status.error.message : "Please try again."}
+            retry={() => void status.refetch()}
+          />
+        </div>
+      ) : status.data?.linked ? (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm">
+            <Badge>Linked</Badge>
+          </p>
+          {confirmingUnlink ? (
+            <div className="space-y-3">
+              <p className="text-sm">Unlink this member from Telegram?</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="danger" loading={busy} onClick={() => void unlink()}>
+                  Confirm unlink
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => setConfirmingUnlink(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setConfirmingUnlink(true)}
+            >
+              Unlink
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {code ? (
+            <div className="space-y-3">
+              <p className="break-all rounded-control border border-border bg-bg p-3 font-mono text-sm">
+                {code}
+              </p>
+              <p className="text-sm text-muted">
+                Ask the member to open @ajoappbot and send /start CODE. Valid for 24 hours.
+              </p>
+              <Button type="button" variant="secondary" onClick={() => void copyCode()}>
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          ) : (
+            <EmptyState
+              title="Not linked"
+              detail="Create a link code so this member can receive Telegram messages."
+              action={
+                <Button type="button" loading={busy} onClick={() => void createCode()}>
+                  Create link code
+                </Button>
+              }
+            />
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </Card>
   );
 }
 function ComingSoon({ title, detail }: { title: string; detail: string }) {
