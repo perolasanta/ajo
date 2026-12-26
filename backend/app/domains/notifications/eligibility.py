@@ -205,6 +205,26 @@ _CASH_DEPOSIT_OVERDUE_ENTITY_ID_SQL = f"""(
     ) AS uuid_v5_digest
 )"""  # noqa: S608 - fragments are module-level constants, never user input.
 
+# Maker-checker is per person: besides the recorder, the creator of a linked
+# collection request is a maker of the payment it produces (webhook payments
+# are recorded by the system user, so the creator would otherwise be an
+# eligible confirmer). Shared by every payment-confirmation candidate query
+# so confirm eligibility, alerts, badges, lists and the no-confirmer warning
+# all exclude that person.
+_PAYMENT_MAKER_EXCLUDED_SQL = """
+    array_remove(
+        ARRAY[p.recorded_by]::uuid[] || coalesce(
+            (SELECT array_agg(DISTINCT r.created_by)
+               FROM payment_collection_requests r
+              WHERE r.cooperative_id = p.cooperative_id
+                AND r.payment_id = p.id
+                AND r.created_by IS NOT NULL),
+            ARRAY[]::uuid[]
+        ),
+        NULL
+    )
+"""
+
 _CANDIDATE_SQL = {
     PAYROLL_POSTING: """
         SELECT r.id AS entity_id, array_remove(ARRAY[r.imported_by]::uuid[], NULL) AS excluded_user_ids
@@ -222,12 +242,13 @@ _CANDIDATE_SQL = {
           AND (CAST(:entity_id AS uuid) IS NULL OR r.id=CAST(:entity_id AS uuid))
           AND NOT EXISTS (SELECT 1 FROM payroll_items pi WHERE pi.cooperative_id=r.cooperative_id AND pi.run_id=r.id AND pi.classification<>'matched' AND pi.resolution_note IS NULL)
     """,
-    PAYMENT_CONFIRMATION: """
-        SELECT p.id AS entity_id, ARRAY[p.recorded_by]::uuid[] AS excluded_user_ids
+    PAYMENT_CONFIRMATION: f"""
+        SELECT p.id AS entity_id,
+               {_PAYMENT_MAKER_EXCLUDED_SQL} AS excluded_user_ids
         FROM payments p
         WHERE p.cooperative_id=:cooperative_id AND p.channel IN ('bank_transfer','paystack','virtual_account') AND p.status='pending'
           AND (CAST(:entity_id AS uuid) IS NULL OR p.id=CAST(:entity_id AS uuid))
-    """,
+    """,  # noqa: S608 - fragment is a module-level constant, never user input.
     CASH_DEPOSIT: """
         SELECT p.id AS entity_id, ARRAY[p.recorded_by]::uuid[] AS excluded_user_ids
         FROM payments p
@@ -460,7 +481,7 @@ async def get_action_candidates(
 
 
 _ALL_ACTION_CANDIDATES_SQL = text(  # noqa: S608 - fragments are module-level constants, never user input.
-    """
+    f"""
     SELECT 'payroll_posting'::text AS event_type, r.id AS entity_id,
            array_remove(ARRAY[r.imported_by]::uuid[], NULL) AS excluded_user_ids
       FROM payroll_runs r
@@ -474,7 +495,7 @@ _ALL_ACTION_CANDIDATES_SQL = text(  # noqa: S608 - fragments are module-level co
      WHERE r.cooperative_id=:cooperative_id AND r.status='posted'
        AND NOT EXISTS (SELECT 1 FROM payroll_items pi WHERE pi.cooperative_id=r.cooperative_id AND pi.run_id=r.id AND pi.classification<>'matched' AND pi.resolution_note IS NULL)
     UNION ALL
-    SELECT 'payment_confirmation', p.id, ARRAY[p.recorded_by]::uuid[]
+    SELECT 'payment_confirmation', p.id, {_PAYMENT_MAKER_EXCLUDED_SQL}
       FROM payments p WHERE p.cooperative_id=:cooperative_id AND p.channel IN ('bank_transfer','paystack','virtual_account') AND p.status='pending'
     UNION ALL
     SELECT 'cash_deposit', p.id, ARRAY[p.recorded_by]::uuid[]

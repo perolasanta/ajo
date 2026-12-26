@@ -575,6 +575,18 @@ async def _decide_payment(
             raise Conflict("Payment is no longer awaiting a decision")
         if payment["recorded_by"] == current.user_id:
             raise Conflict("A different user must decide a payment")
+        # Maker-checker is per person: the creator of the linked collection
+        # request is a maker of this payment even though the webhook recorded
+        # it under the system user, so they must not decide it either.
+        request_creator = await session.scalar(
+            text(
+                """SELECT 1 FROM payment_collection_requests
+                    WHERE cooperative_id=:cid AND payment_id=:id AND created_by=:actor"""
+            ),
+            {"cid": cid, "id": payment_id, "actor": current.user_id},
+        )
+        if request_creator is not None:
+            raise Conflict("A different user must decide a payment")
 
         ledger_entry_id: uuid.UUID | None = None
         receipt_no = payment["receipt_no"]
