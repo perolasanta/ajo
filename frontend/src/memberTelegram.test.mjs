@@ -91,6 +91,21 @@ test("created code is shown once with instructions and Copy", () => {
   assert.ok(buttons.some((button) => button.text === "Copy"));
 });
 
+test("created code shows the Telegram deep link with its own Copy", () => {
+  const deepLink = "https://t.me/ajoappbot?start=abc-CODE123";
+  const { html, buttons } = renderBox(
+    { ...officer, initialCode: "abc-CODE123", initialDeepLink: deepLink },
+    notLinked,
+  );
+  assert.match(html, /abc-CODE123/);
+  assert.match(html, /https:\/\/t\.me\/ajoappbot\?start=abc-CODE123/);
+  assert.match(
+    html,
+    /Ask the member to open @ajoappbot and send \/start CODE\. Valid for 24 hours\./,
+  );
+  assert.ok(buttons.filter((button) => button.text === "Copy").length >= 2);
+});
+
 test("linked shows Linked and Unlink, with a confirm step", () => {
   const { html, buttons } = renderBox(officer, linked);
   assert.match(html, /Linked/);

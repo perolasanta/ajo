@@ -63,9 +63,13 @@ class CountingFakeProvider(FakeProvider):
 
 
 async def _seed(
-    db: asyncpg.Connection, test_database, *, email: str | None = "member@example.test"
+    db: asyncpg.Connection,
+    test_database,
+    *,
+    email: str | None = "member@example.test",
+    roles: tuple[str, ...] = ROLES,
 ):
-    cooperative_id, officer, treasurer, member_id, _accounts = await setup_tenant(db, roles=ROLES)
+    cooperative_id, officer, treasurer, member_id, _accounts = await setup_tenant(db, roles=roles)
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
     await db.execute(
         "INSERT INTO tenant_directory(slug, cooperative_id) VALUES($1, $2)",
@@ -563,3 +567,128 @@ async def test_member_message_is_cooperative_isolated(db, api, test_database) ->
     assert rows_a[0]["member_id"] == member_a
     assert await _count(db, coop_a, "journal_entries") == 0
     assert await _count(db, coop_b, "journal_entries") == 0
+
+
+async def _paid_payment(client, selected, db, test_database, *, code, roles=ROLES):
+    """Create a request as the officer, pay it by webhook, return the payment id."""
+    cooperative_id, users, member_id = await _seed(db, test_database, roles=roles)
+    await _set_subaccount(client, selected, cooperative_id, users, code=code)
+    created = await _create(client, selected, cooperative_id, users, member_id)
+    assert created.status_code == 200, created.text
+    reference = created.json()["reference"]
+    response = await _post_webhook(_webhook_body(reference, 500_000, code=code))
+    assert response.status_code == 200, response.text
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    payment_id = await db.fetchval(
+        "SELECT id FROM payments WHERE cooperative_id=$1", cooperative_id
+    )
+    assert payment_id is not None
+    return cooperative_id, users, member_id, payment_id
+
+
+async def _confirm(client, selected, cooperative_id, users, role, payment_id, key):
+    selected["current"] = _session(cooperative_id, users[role], role)
+    return await client.post(
+        f"/api/v1/payments/{payment_id}/confirm",
+        json={},
+        headers={"Idempotency-Key": key},
+    )
+
+
+async def test_request_creator_cannot_confirm_but_other_staff_can(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, _member_id, payment_id = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_3e2_maker"
+    )
+
+    refused = await _confirm(
+        client, selected, cooperative_id, users, "officer", payment_id, "maker-confirm"
+    )
+    assert refused.status_code == 409, refused.text
+    assert "different user" in refused.text
+    assert await _count(db, cooperative_id, "journal_entries") == 0
+
+    confirmed = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "checker-confirm"
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["status"] == "confirmed"
+
+
+async def test_creator_gets_no_alert_badge_or_actionable_item(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, _member_id, payment_id = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_3e2_alerts"
+    )
+
+    rows = await _notifications(db, cooperative_id)
+    alert_recipients = {
+        row["recipient_user_id"] for row in rows if row["kind"] == "payment_confirmation"
+    }
+    assert users["officer"] not in alert_recipients
+    assert users["treasurer"] in alert_recipients
+
+    for role, expected in (("officer", 0), ("treasurer", 1)):
+        selected["current"] = _session(cooperative_id, users[role], role)
+        summary = await client.get("/api/v1/notifications/summary")
+        assert summary.status_code == 200, summary.text
+        assert summary.json()["payments"]["awaiting_confirmation"] == expected
+        listing = await client.get("/api/v1/payments?action=needed&status=pending")
+        assert listing.status_code == 200, listing.text
+        ids = [item["id"] for item in listing.json()["items"]]
+        assert (str(payment_id) in ids) is bool(expected)
+        if expected:
+            item = next(i for i in listing.json()["items"] if i["id"] == str(payment_id))
+            assert item["no_eligible_confirmer"] is False
+
+
+async def test_single_staff_cooperative_shows_no_confirmer_warning(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, _member_id, payment_id = await _paid_payment(
+        client,
+        selected,
+        db,
+        test_database,
+        code="ACCT_3e2_single",
+        roles=("officer", "admin"),
+    )
+
+    selected["current"] = _session(cooperative_id, users["officer"], "officer")
+    listing = await client.get("/api/v1/payments?status=pending")
+    assert listing.status_code == 200, listing.text
+    item = next(i for i in listing.json()["items"] if i["id"] == str(payment_id))
+    assert item["no_eligible_confirmer"] is True
+    summary = await client.get("/api/v1/notifications/summary")
+    assert summary.json()["payments"]["awaiting_confirmation"] == 0
+    rows = await _notifications(db, cooperative_id)
+    assert not [row for row in rows if row["kind"] == "payment_confirmation"]
+
+
+async def test_payment_without_request_is_unchanged(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    selected["current"] = _session(cooperative_id, users["officer"], "officer")
+    recorded = await client.post(
+        "/api/v1/payments",
+        json={
+            "member_id": str(member_id),
+            "channel": "bank_transfer",
+            "purpose": "savings",
+            "amount_kobo": 100_000,
+            "provider_reference": f"MANUAL-{cooperative_id.hex}",
+            "received_on": "2026-12-26",
+        },
+        headers={"Idempotency-Key": "manual-3e2"},
+    )
+    assert recorded.status_code == 200, recorded.text
+    payment_id = recorded.json()["id"]
+
+    refused = await _confirm(
+        client, selected, cooperative_id, users, "officer", payment_id, "manual-self"
+    )
+    assert refused.status_code == 409, refused.text
+    confirmed = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "manual-other"
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["status"] == "confirmed"
