@@ -332,6 +332,7 @@ async def process_paystack_webhook(
             idempotency_key=parsed.idempotency_key,
             mismatch_reason=mismatch_reason,
             ip=ip,
+            collection_request_id=request["id"],
         )
         await session.execute(
             text(
