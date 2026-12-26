@@ -310,11 +310,14 @@ async def test_amount_mismatch_stays_pending_with_visible_reason(
     assert await _count(db, cooperative_id, "journal_entries") == 0
 
 
-async def test_system_user_cannot_confirm_and_officer_can(
+async def test_system_user_cannot_confirm_and_other_staff_can(
     db: asyncpg.Connection,
 ) -> None:
     reference = f"ajo-{uuid.uuid4().hex}"
-    cooperative_id, officer, _treasurer, _member_id, _request_id = await _seed_collection(
+    # The seeded collection request was created by the officer, who is a maker
+    # of the payment it produces and so cannot confirm it either; a different
+    # staff member (the treasurer) confirms.
+    cooperative_id, officer, treasurer, _member_id, _request_id = await _seed_collection(
         db, reference=reference, subaccount_code="ACCT_confirm"
     )
     raw_body = _payload(reference=reference, subaccount_code="ACCT_confirm")
@@ -335,7 +338,7 @@ async def test_system_user_cannot_confirm_and_officer_can(
             "confirm-system",
         )
     confirmed = await service.confirm_payment(
-        session(cooperative_id, officer, "officer"), payment["id"], "confirm-officer"
+        session(cooperative_id, treasurer, "treasurer"), payment["id"], "confirm-treasurer"
     )
     assert confirmed["status"] == "confirmed"
 

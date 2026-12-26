@@ -361,12 +361,17 @@ async def record_provider_pending_payment(
     idempotency_key: str,
     mismatch_reason: str | None = None,
     ip: str | None = None,
+    collection_request_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
     """Create one pending provider payment inside the caller's tenant transaction.
 
     This is the webhook path into the payments inbox. It never posts to the
     ledger and never confirms; ``confirm_payment`` remains the only path from
     a pending provider payment to the ledger, by a different officer/treasurer.
+    When ``collection_request_id`` is given, the request is linked to the new
+    payment before the confirmation alert is enqueued, so the shared
+    eligibility SQL can exclude the request's creator (a maker of the
+    payment) from that alert.
     """
     if channel not in {"paystack", "virtual_account"}:
         raise ValueError("Provider payment channel is invalid")
@@ -443,6 +448,18 @@ async def record_provider_pending_payment(
         channel="paystack_webhook",
         ip=ip,
     )
+    if collection_request_id is not None:
+        linked = await session.scalar(
+            text(
+                """UPDATE payment_collection_requests SET payment_id=:payment_id,
+                   updated_at=now()
+                   WHERE cooperative_id=:cid AND id=:id AND payment_id IS NULL
+                   RETURNING id"""
+            ),
+            {"cid": cooperative_id, "id": collection_request_id, "payment_id": payment_id},
+        )
+        if linked is None:
+            raise RuntimeError("Collection request link touched no rows")
     await enqueue_action_notifications_safely(
         session, cooperative_id, eligibility.PAYMENT_CONFIRMATION, payment_id
     )
@@ -574,6 +591,18 @@ async def _decide_payment(
         if payment["status"] != "pending":
             raise Conflict("Payment is no longer awaiting a decision")
         if payment["recorded_by"] == current.user_id:
+            raise Conflict("A different user must decide a payment")
+        # Maker-checker is per person: the creator of the linked collection
+        # request is a maker of this payment even though the webhook recorded
+        # it under the system user, so they must not decide it either.
+        request_creator = await session.scalar(
+            text(
+                """SELECT 1 FROM payment_collection_requests
+                    WHERE cooperative_id=:cid AND payment_id=:id AND created_by=:actor"""
+            ),
+            {"cid": cid, "id": payment_id, "actor": current.user_id},
+        )
+        if request_creator is not None:
             raise Conflict("A different user must decide a payment")
 
         ledger_entry_id: uuid.UUID | None = None

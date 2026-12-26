@@ -75,6 +75,15 @@ tab of the member detail page. Linked members now receive unit 3d's
 `collection_pay_details` message. Member starts payment from the bot
 remains the rest of unit 3e; dedicated accounts remain unit 3b.
 
+Implemented: unit 3e-2 (maker exclusion and Telegram deep link) is done —
+the creator of a collection request counts as a maker of the payment it
+produces, so the shared eligibility rules and the confirm/reject code
+exclude that person from confirming, alerts, badges and actionable lists
+(the no-eligible-confirmer warning still shows when no other officer or
+treasurer exists); member link-code creation also returns a
+`https://t.me/<bot>?start=<CODE>` deep link with Copy when
+`TELEGRAM_BOT_USERNAME` is configured, and omits it when not.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,

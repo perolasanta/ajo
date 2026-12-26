@@ -348,3 +348,31 @@ async def test_linked_member_now_gets_collection_pay_details(db, api, test_datab
     assert rows[0]["member_id"] == member_id
     assert rows[0]["recipient_user_id"] is None
     assert rows[0]["channel"] == "telegram"
+
+
+async def test_deep_link_returned_when_bot_username_configured(db, api) -> None:
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db)
+
+    created = await _create_code(client, selected, cooperative_id, users, member_id)
+
+    assert created.status_code == 200, created.text
+    body = created.json()
+    assert body["deep_link"] == f"https://t.me/ajoappbot?start={body['code']}"
+    assert body["expires_in_seconds"] == 24 * 60 * 60
+
+
+async def test_deep_link_absent_when_bot_username_not_configured(db, api, monkeypatch) -> None:
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db)
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "")
+    get_settings.cache_clear()
+    try:
+        created = await _create_code(client, selected, cooperative_id, users, member_id)
+    finally:
+        get_settings.cache_clear()
+
+    assert created.status_code == 200, created.text
+    body = created.json()
+    assert body["code"]
+    assert "deep_link" not in body

@@ -146,8 +146,6 @@ async def create_member_link_token(
     settings = get_settings()
     if not settings.telegram_enabled:
         raise HTTPException(status_code=404, detail="Not found")
-    if not settings.telegram_bot_username:
-        raise Conflict("Telegram linking is not configured")
     token = make_link_token(current.cooperative_id)
     async with transaction(current.cooperative_id) as session:
         await _require_member(session, current.cooperative_id, member_id)
@@ -197,7 +195,13 @@ async def create_member_link_token(
             channel="web",
             ip=None,
         )
-    return {"code": token, "expires_in_seconds": 24 * 60 * 60}
+    result: dict[str, str | int] = {"code": token, "expires_in_seconds": 24 * 60 * 60}
+    username = settings.telegram_bot_username.lstrip("@")
+    if username:
+        # The plain code is returned once here and never logged or persisted;
+        # only its hash is stored above.
+        result["deep_link"] = f"https://t.me/{quote(username)}?start={token}"
+    return result
 
 
 @router.delete("/members/{member_id}/telegram", dependencies=[Depends(require_csrf)])
