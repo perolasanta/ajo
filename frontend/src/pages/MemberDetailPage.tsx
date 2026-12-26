@@ -517,11 +517,13 @@ export function MemberTelegramBox({
   memberId,
   roles,
   initialCode = "",
+  initialDeepLink = "",
   initialConfirmingUnlink = false,
 }: {
   memberId: string;
   roles: string[];
   initialCode?: string;
+  initialDeepLink?: string;
   initialConfirmingUnlink?: boolean;
 }) {
   const client = useQueryClient();
@@ -532,7 +534,8 @@ export function MemberTelegramBox({
     enabled: canManage,
   });
   const [code, setCode] = useState(initialCode);
-  const [copied, setCopied] = useState(false);
+  const [deepLink, setDeepLink] = useState(initialDeepLink);
+  const [copied, setCopied] = useState<"" | "code" | "link">("");
   const [confirmingUnlink, setConfirmingUnlink] = useState(initialConfirmingUnlink);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -542,12 +545,14 @@ export function MemberTelegramBox({
     if (busy) return;
     setBusy(true);
     setError("");
-    setCopied(false);
+    setCopied("");
     try {
-      const result = await request<{ code: string }>(`/members/${memberId}/telegram/link-token`, {
-        method: "POST",
-      });
+      const result = await request<{ code: string; deep_link?: string }>(
+        `/members/${memberId}/telegram/link-token`,
+        { method: "POST" },
+      );
       setCode(result.code);
+      setDeepLink(result.deep_link ?? "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "The code could not be created. Please try again.");
     } finally {
@@ -561,6 +566,7 @@ export function MemberTelegramBox({
     try {
       await request(`/members/${memberId}/telegram`, { method: "DELETE" });
       setCode("");
+      setDeepLink("");
       setConfirmingUnlink(false);
       await refresh();
     } catch (e) {
@@ -569,12 +575,12 @@ export function MemberTelegramBox({
       setBusy(false);
     }
   };
-  const copyCode = async () => {
+  const copyText = async (value: string, which: "code" | "link") => {
     try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
+      await navigator.clipboard.writeText(value);
+      setCopied(which);
     } catch {
-      setError("Copy failed. Please copy the code manually.");
+      setError("Copy failed. Please copy it manually.");
     }
   };
   return (
@@ -635,9 +641,30 @@ export function MemberTelegramBox({
               <p className="text-sm text-muted">
                 Ask the member to open @ajoappbot and send /start CODE. Valid for 24 hours.
               </p>
-              <Button type="button" variant="secondary" onClick={() => void copyCode()}>
-                {copied ? "Copied" : "Copy"}
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void copyText(code, "code")}
+              >
+                {copied === "code" ? "Copied" : "Copy"}
               </Button>
+              {deepLink && (
+                <div className="space-y-3">
+                  <p className="break-all rounded-control border border-border bg-bg p-3 font-mono text-sm">
+                    {deepLink}
+                  </p>
+                  <p className="text-sm text-muted">
+                    Or share this link with the member; opening it sends the code for them.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void copyText(deepLink, "link")}
+                  >
+                    {copied === "link" ? "Copied" : "Copy"}
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
             <EmptyState
