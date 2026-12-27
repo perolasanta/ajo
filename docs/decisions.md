@@ -87,7 +87,8 @@ Menu action badges count only entity IDs returned by the shared action eligibili
 
 ### Staff accounts and password resets
 
-An admin can add a staff account from the Staff page with a full name and email. The account starts active with **no role**: a role is given only through the role-change proposal flow above, approved by a different admin. The server generates a temporary password and shows it to the admin once; it is never stored in plain text, logged, or put in audit rows or alerts. The admin shares it with the person in private.
+An admin can add a staff account from the Staff page with a full name, email and an optional requested role. The account starts active with **no role**: choosing a role only creates a role-change proposal in the same transaction, and the role is given only when a different admin approves it through the flow above.
+If the proposal cannot be created (for example only one active admin exists), the account is still created with no role and the response says so plainly; a role is never granted directly by creation. The server generates a temporary password and shows it to the admin once; it is never stored in plain text, logged, or put in audit rows or alerts. The admin shares it with the person in private.
 
 At first login with the temporary password the person must choose a new password (12–128 characters, different from the temporary one) before they can reach any other part of the app; after changing it they set up their authenticator as usual. An admin can also reset a staff member's password from the Staff page, which shows a new temporary password once, revokes all of that person's sessions, and forces a change at next login. An admin cannot reset their own password this way (use account settings) or another admin's password. Creating an account and resetting a password are audit-logged with the actor and target, never the password.
 

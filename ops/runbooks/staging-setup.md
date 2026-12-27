@@ -347,15 +347,19 @@ does not reload `.env`).
 ## 7.2 Staff accounts smoke test
 
 1. Log in as an admin and open **Staff**. Under **Add staff**, enter a full
-   name and email and submit. Copy the temporary password shown once.
+   name and email, choose a **Role** (or "No role yet") and submit. Copy the
+   temporary password shown once, and check the result line: "Role proposal
+   sent for approval", or the plain reason it was not possible (for example
+   only one active admin).
 2. In a fresh private window, log in as the new person with the temporary
    password. Expect the forced **Change your password** screen and no access
    to other pages until a new password (12–128 characters, different from the
    temporary one) is set; then set up the authenticator when asked.
-3. The new account has no role, so it cannot open business pages yet. As the
-   first admin, propose a role for them on the Staff page; log in as a
-   different admin and approve the proposal. The person can then sign in with
-   their new password and authenticator.
+3. The new account has no role yet, so it cannot open business pages. The
+   role chosen at creation appears under role-change proposals without a page
+   reload; the creating admin cannot approve it. Log in as a different admin
+   and approve the proposal. The person can then sign in with their new
+   password and authenticator.
 4. Reset check: as admin, use **Reset password** on a non-admin staff row and
    confirm. Copy the new temporary password. The person's old password and
    existing sessions must stop working, and the temporary password must force
