@@ -631,9 +631,7 @@ async def test_deactivated_officer_not_eligible_no_alert_no_badge(
         admin_id, _admin2_id, officer_id, treasurer_id = seed["user_ids"]
         admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
         officer_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][officer_id])
-        treasurer_cookie, _ = await _enrolled_cookie(
-            seed["slug"], seed["emails"][treasurer_id]
-        )
+        treasurer_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][treasurer_id])
         named = await _patch(admin_cookie, f"/staff/{officer_id}", {"full_name": "Officer Name"})
         assert named.status_code == 200, named.text
 
