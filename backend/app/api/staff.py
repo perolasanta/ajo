@@ -40,6 +40,11 @@ class StaffPasswordResetResponse(BaseModel):
     temporary_password: str
 
 
+class StaffStatusResponse(BaseModel):
+    user_id: str
+    status: Literal["active", "disabled"]
+
+
 class StaffResponse(BaseModel):
     user_id: str
     email: str
@@ -150,3 +155,29 @@ async def reset_staff_password(
     current: Annotated[CurrentSession, Depends(current_session)],
 ) -> dict[str, object]:
     return await service.reset_staff_password(current, user_id, client_ip(request))
+
+
+@router.post(
+    "/staff/{user_id}/deactivate",
+    response_model=StaffStatusResponse,
+    dependencies=[Depends(require_csrf)],
+)
+async def deactivate_staff(
+    user_id: uuid.UUID,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(current_session)],
+) -> dict[str, object]:
+    return await service.deactivate_staff(current, user_id, client_ip(request))
+
+
+@router.post(
+    "/staff/{user_id}/reactivate",
+    response_model=StaffStatusResponse,
+    dependencies=[Depends(require_csrf)],
+)
+async def reactivate_staff(
+    user_id: uuid.UUID,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(current_session)],
+) -> dict[str, object]:
+    return await service.reactivate_staff(current, user_id, client_ip(request))

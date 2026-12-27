@@ -6,10 +6,12 @@ import {
   ApiError,
   createRoleChangeProposal,
   createStaff,
+  deactivateStaff,
   decideRoleChangeProposal,
   getRoleChangeProposals,
   getNotificationSummary,
   getStaff,
+  reactivateStaff,
   request,
   resetStaffPassword,
   updateStaffFullName,
@@ -356,6 +358,16 @@ export default function StaffPage() {
                       <td className="px-4 py-3 whitespace-nowrap">
                         {formatDate(person.created_at)}
                         <StaffResetPassword person={person} currentUserId={session.data.user_id} />
+                  <StaffDeactivate
+                    person={person}
+                    currentUserId={session.data.user_id}
+                    onChanged={() => void staff.refetch()}
+                  />
+                        <StaffDeactivate
+                          person={person}
+                          currentUserId={session.data.user_id}
+                          onChanged={() => void staff.refetch()}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -873,6 +885,108 @@ export function StaffResetPassword({
         </div>
       )}
       {temporaryPassword && <TemporaryPasswordBox password={temporaryPassword} />}
+    </div>
+  );
+}
+
+export function StaffDeactivate({
+  person,
+  currentUserId,
+  initialConfirming = false,
+  initialError,
+  onChanged,
+}: {
+  person: StaffRecord;
+  currentUserId: string;
+  initialConfirming?: boolean;
+  initialError?: string;
+  onChanged?: () => void;
+}) {
+  const [confirming, setConfirming] = useState(initialConfirming);
+  const deactivate = useMutation({
+    mutationFn: () => deactivateStaff(person.user_id),
+    onSuccess: () => {
+      setConfirming(false);
+      onChanged?.();
+    },
+  });
+  const reactivate = useMutation({
+    mutationFn: () => reactivateStaff(person.user_id),
+    onSuccess: () => onChanged?.(),
+  });
+  // Never for yourself or the disabled System account.
+  if (person.user_id === currentUserId || person.email.toLowerCase() === "system@ajo.invalid")
+    return null;
+  const displayName = person.full_name?.trim()
+    ? `${person.full_name.trim()} (${person.email})`
+    : person.email;
+  if (person.status !== "active") {
+    return (
+      <div className="mt-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          loading={reactivate.isPending}
+          onClick={() => reactivate.mutate()}
+        >
+          Reactivate
+        </Button>
+        {(initialError || reactivate.isError) && (
+          <p className="mt-2 text-sm text-danger" role="alert">
+            {initialError ??
+              errorMessage(reactivate.error, "The account could not be reactivated.")}
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (person.roles.includes("admin")) {
+    return (
+      <p className="mt-2 text-sm text-muted">
+        Remove the admin role through a role-change proposal before deactivating this account.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2">
+      {!confirming && (
+        <Button type="button" size="sm" variant="secondary" onClick={() => setConfirming(true)}>
+          Deactivate
+        </Button>
+      )}
+      {confirming && (
+        <div className="rounded-control border border-warning/40 bg-warning-soft p-3">
+          <p className="text-sm font-medium">Deactivate {displayName}?</p>
+          <p className="mt-1 text-sm text-muted">
+            They will be signed out and can no longer log in. Past records keep their name.
+          </p>
+          {(initialError || deactivate.isError) && (
+            <p className="mt-2 text-sm text-danger" role="alert">
+              {initialError ??
+                errorMessage(deactivate.error, "The account could not be deactivated.")}
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              loading={deactivate.isPending}
+              onClick={() => deactivate.mutate()}
+            >
+              Confirm deactivate
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

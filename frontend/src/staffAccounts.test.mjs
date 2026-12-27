@@ -18,7 +18,7 @@ await esbuild.build({
       import React from "react";
       import { renderToStaticMarkup } from "react-dom/server";
       import { MemoryRouter } from "react-router-dom";
-      import { AddStaffBox, StaffResetPassword } from "./pages/StaffPage.tsx";
+      import { AddStaffBox, StaffDeactivate, StaffResetPassword } from "./pages/StaffPage.tsx";
       import { ForcedChangePasswordScreen } from "./pages/ChangePasswordPage.tsx";
       function render(element) {
         globalThis.__UI_STATE__ = { data: {} };
@@ -32,6 +32,9 @@ await esbuild.build({
       }
       export function renderReset(props) {
         return render(React.createElement(StaffResetPassword, props));
+      }
+      export function renderDeactivate(props) {
+        return render(React.createElement(StaffDeactivate, props));
       }
       export function renderForced(props) {
         return render(React.createElement(ForcedChangePasswordScreen, props));
@@ -60,7 +63,7 @@ await esbuild.build({
   ],
   logLevel: "error",
 });
-const { renderAdd, renderReset, renderForced } = require(outfile);
+const { renderAdd, renderReset, renderForced, renderDeactivate } = require(outfile);
 
 const officer = {
   user_id: "u1",
@@ -160,4 +163,67 @@ test("add staff result states the role proposal outcome", () => {
     initialRoleProposal: { status: "not_requested", reason: null },
   });
   assert.match(notRequested.html, /No role was requested/);
+});
+
+test("deactivate button has a confirm step naming the person and the effect", () => {
+  const { buttons } = renderDeactivate({ person: officer, currentUserId: "admin1" });
+  assert.ok(buttons.some((button) => button.text === "Deactivate"));
+
+  const confirming = renderDeactivate({
+    person: officer,
+    currentUserId: "admin1",
+    initialConfirming: true,
+  });
+  assert.match(confirming.html, /Deactivate Officer One \(officer@example\.test\)\?/);
+  assert.match(
+    confirming.html,
+    /They will be signed out and can no longer log in\. Past records keep their name\./,
+  );
+  assert.ok(confirming.buttons.some((button) => button.text === "Confirm deactivate"));
+  assert.ok(confirming.buttons.some((button) => button.text === "Cancel"));
+});
+
+test("disabled rows offer reactivate; none for yourself or the System account", () => {
+  const disabled = { ...officer, status: "disabled" };
+  const { buttons } = renderDeactivate({ person: disabled, currentUserId: "admin1" });
+  assert.ok(buttons.some((button) => button.text === "Reactivate"));
+  assert.ok(!buttons.some((button) => button.text === "Deactivate"));
+
+  for (const props of [
+    { person: officer, currentUserId: "u1" },
+    { person: disabled, currentUserId: "u1" },
+    {
+      person: {
+        ...officer,
+        email: "system@ajo.invalid",
+        full_name: "System",
+        status: "disabled",
+        roles: [],
+      },
+      currentUserId: "admin1",
+    },
+  ]) {
+    const { html } = renderDeactivate(props);
+    assert.equal(html, "");
+  }
+});
+
+test("admin rows show the remove-role-first hint instead of deactivate", () => {
+  const { html, buttons } = renderDeactivate({
+    person: { ...officer, roles: ["admin"] },
+    currentUserId: "admin1",
+  });
+  assert.match(html, /Remove the admin role through a role-change proposal before deactivating/);
+  assert.ok(!buttons.some((button) => button.text === "Deactivate"));
+});
+
+test("server refusal reason is shown plainly", () => {
+  const { html } = renderDeactivate({
+    person: officer,
+    currentUserId: "admin1",
+    initialConfirming: true,
+    initialError: "This account is already disabled",
+  });
+  assert.match(html, /role="alert"/);
+  assert.match(html, /This account is already disabled/);
 });

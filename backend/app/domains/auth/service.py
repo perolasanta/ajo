@@ -38,6 +38,9 @@ from app.domains.notifications.outbox import enqueue_action_notifications_safely
 GENERIC_LOGIN_ERROR = "Invalid credentials or sign-in unavailable"
 SESSION_COOKIE_SEPARATOR = "~"
 VALID_ROLES = {"officer", "committee", "treasurer", "admin", "auditor"}
+# Per-cooperative system recorder (see payments webhooks); never a person,
+# so it can be neither deactivated nor reactivated.
+SYSTEM_USER_EMAIL = "system@ajo.invalid"
 
 
 @dataclass(frozen=True)
@@ -1431,6 +1434,117 @@ async def reset_staff_password(
             ip=ip,
         )
     return {"user_id": str(target_user_id), "temporary_password": temporary}
+
+
+async def _staff_target_for_update(
+    session: AsyncSession, cooperative_id: uuid.UUID, target_user_id: uuid.UUID
+) -> dict[str, Any]:
+    target = await session.execute(
+        text(
+            "SELECT id, email, status FROM users WHERE cooperative_id = :cooperative_id "
+            "AND id = :user_id FOR UPDATE"
+        ),
+        {"cooperative_id": cooperative_id, "user_id": target_user_id},
+    )
+    row = target.mappings().one_or_none()
+    if row is None:
+        raise NotFound("Staff user not found")
+    if str(row["email"]).lower() == SYSTEM_USER_EMAIL:
+        raise Conflict("The System account cannot be deactivated or reactivated")
+    return dict(row)
+
+
+async def deactivate_staff(
+    current: CurrentSession, target_user_id: uuid.UUID, ip: str | None
+) -> dict[str, Any]:
+    """Admin deactivates a staff account; records are never hard-deleted.
+
+    In one transaction: status disabled, all sessions revoked, staff
+    Telegram link deleted. Pending proposals and past records (ledger,
+    audit, payments) keep the person's name untouched. Disabled users
+    cannot log in and are excluded by the shared eligibility function
+    (active-status filter), so they get no alerts, badges or actionable
+    items and never count as eligible confirmers.
+    """
+    if target_user_id == current.user_id:
+        raise Conflict("You cannot deactivate your own account")
+    async with transaction(current.cooperative_id) as session:
+        actor_roles = await _require_current_admin(session, current)
+        row = await _staff_target_for_update(session, current.cooperative_id, target_user_id)
+        if row["status"] != "active":
+            raise Conflict("This account is already disabled")
+        target_roles = await _current_user_roles(session, current.cooperative_id, target_user_id)
+        if "admin" in target_roles:
+            if await _active_admin_count(session, current.cooperative_id) <= 1:
+                raise Conflict("The last active admin cannot be deactivated")
+            raise Conflict(
+                "Remove the admin role through a role-change proposal "
+                "approved by a different admin before deactivating this account"
+            )
+        await session.execute(
+            text(
+                "UPDATE users SET status = 'disabled' "
+                "WHERE cooperative_id = :cooperative_id AND id = :user_id"
+            ),
+            {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE user_sessions SET revoked_at = now() "
+                "WHERE cooperative_id = :cooperative_id AND user_id = :user_id "
+                "AND revoked_at IS NULL"
+            ),
+            {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
+        )
+        await session.execute(
+            text(
+                "DELETE FROM telegram_links "
+                "WHERE cooperative_id = :cooperative_id AND user_id = :user_id"
+            ),
+            {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
+        )
+        await _audit_staff_account(
+            session,
+            current=current,
+            actor_roles=actor_roles,
+            action="staff_deactivated",
+            target_user_id=target_user_id,
+            ip=ip,
+        )
+    return {"user_id": str(target_user_id), "status": "disabled"}
+
+
+async def reactivate_staff(
+    current: CurrentSession, target_user_id: uuid.UUID, ip: str | None
+) -> dict[str, Any]:
+    """Admin reactivates a disabled staff account; forces a password change.
+
+    Roles are not changed: whatever role rows the person still holds apply
+    again, and any new role still needs the proposal flow.
+    """
+    if target_user_id == current.user_id:
+        raise Conflict("You cannot reactivate your own account")
+    async with transaction(current.cooperative_id) as session:
+        actor_roles = await _require_current_admin(session, current)
+        row = await _staff_target_for_update(session, current.cooperative_id, target_user_id)
+        if row["status"] == "active":
+            raise Conflict("This account is already active")
+        await session.execute(
+            text(
+                "UPDATE users SET status = 'active', must_change_password = true "
+                "WHERE cooperative_id = :cooperative_id AND id = :user_id"
+            ),
+            {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
+        )
+        await _audit_staff_account(
+            session,
+            current=current,
+            actor_roles=actor_roles,
+            action="staff_reactivated",
+            target_user_id=target_user_id,
+            ip=ip,
+        )
+    return {"user_id": str(target_user_id), "status": "active"}
 
 
 async def _lock_cooperative_role_changes(session: AsyncSession, cooperative_id: uuid.UUID) -> None:

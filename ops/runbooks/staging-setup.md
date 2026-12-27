@@ -366,6 +366,14 @@ does not reload `.env`).
    a change at next login (authenticator still required if already set up).
 5. There is no reset button for yourself, for admins, or for the disabled
    System account, and no forgot-password email flow.
+6. Deactivate check: as admin, use **Deactivate** on a non-admin staff row
+   and confirm. The person must be signed out, unable to log in, and gone
+   from confirmation alerts/badges; past payments and audit rows still show
+   their name. There is no deactivate button for yourself or the System
+   account, and admin rows say the admin role must be removed first.
+7. Reactivate check: use **Reactivate** on the disabled row. The person can
+   log in again but must change their password before reaching other pages;
+   their roles are unchanged.
 
 ## 8. Updating staging later
 
