@@ -99,9 +99,7 @@ def _client(cookie: str | None = None) -> httpx.AsyncClient:
 async def _post(cookie: str, path: str, body: dict[str, Any] | None = None) -> httpx.Response:
     async with _client(cookie) as client:
         csrf = (await client.get("/api/v1/auth/csrf")).json()["csrf_token"]
-        return await client.post(
-            f"/api/v1{path}", headers={"X-CSRF-Token": csrf}, json=body or {}
-        )
+        return await client.post(f"/api/v1{path}", headers={"X-CSRF-Token": csrf}, json=body or {})
 
 
 async def _get(cookie: str, path: str) -> httpx.Response:
@@ -128,9 +126,7 @@ async def test_admin_creates_staff_no_role_temp_password_forced_change_then_prop
     assert len(temporary) >= 16
     assert temporary not in caplog.text
 
-    duplicate = await _post(
-        admin_cookie, "/staff", {"full_name": "Copy", "email": email}
-    )
+    duplicate = await _post(admin_cookie, "/staff", {"full_name": "Copy", "email": email})
     assert duplicate.status_code == 409
 
     # Temporary password works at login; session is restricted to password change.
