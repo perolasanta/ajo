@@ -124,3 +124,40 @@ test("forced change screen asks for temporary and new password", () => {
   assert.match(html, /New password/);
   assert.ok(buttons.some((button) => button.text === "Change password"));
 });
+
+test("add staff form offers a role select with the approval help text", () => {
+  const { html } = renderAdd({});
+  assert.match(html, /Role/);
+  assert.match(html, /No role yet/);
+  for (const role of ["officer", "committee", "treasurer", "admin", "auditor"]) {
+    assert.match(html, new RegExp(`value="${role}"`));
+  }
+  assert.match(
+    html,
+    /A different admin must approve this role before the person gets access to its pages\. They can log in and set their password in the meantime\./,
+  );
+});
+
+test("add staff result states the role proposal outcome", () => {
+  const created = renderAdd({
+    initialTemporaryPassword: "Temp-pass-123456",
+    initialRoleProposal: { status: "created", reason: null },
+  });
+  assert.match(created.html, /Role proposal sent for approval/);
+
+  const notPossible = renderAdd({
+    initialTemporaryPassword: "Temp-pass-123456",
+    initialRoleProposal: {
+      status: "not_possible",
+      reason: "At least two active admins are required for maker-checker role changes",
+    },
+  });
+  assert.match(notPossible.html, /two active admins are required/);
+  assert.doesNotMatch(notPossible.html, /Role proposal sent for approval/);
+
+  const notRequested = renderAdd({
+    initialTemporaryPassword: "Temp-pass-123456",
+    initialRoleProposal: { status: "not_requested", reason: null },
+  });
+  assert.match(notRequested.html, /No role was requested/);
+});
