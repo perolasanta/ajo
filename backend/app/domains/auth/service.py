@@ -394,7 +394,7 @@ async def login(
                 role=_roles_text(roles),
                 action="login_success",
                 ip=ip,
-                summary={"password_change_required": True},
+                summary={"change_required": True},
             )
             return LoginResult(
                 {"authenticated": True, "roles": roles, "must_change_password": True},
