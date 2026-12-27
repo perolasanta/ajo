@@ -81,7 +81,11 @@ test("success shows a confirmation and Continue redirects into the app", () => {
 
 test("each server failure reason is shown, never a blank or generic 403", () => {
   assert.match(
-    forcedChangeErrorMessage(403, "forbidden", "You do not have permission to view this information."),
+    forcedChangeErrorMessage(
+      403,
+      "forbidden",
+      "You do not have permission to view this information.",
+    ),
     /Current password is incorrect/,
   );
   assert.match(
@@ -105,7 +109,11 @@ test("each server failure reason is shown, never a blank or generic 403", () => 
     /temporarily locked|too many attempts/i,
   );
   assert.match(
-    forcedChangeErrorMessage(403, "csrf_failed", "You do not have permission to view this information."),
+    forcedChangeErrorMessage(
+      403,
+      "csrf_failed",
+      "You do not have permission to view this information.",
+    ),
     /session|try again/i,
   );
   assert.match(forcedChangeErrorMessage(0, undefined, ""), /Unable to change password/);
