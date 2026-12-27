@@ -208,7 +208,11 @@ async def test_non_admin_cannot_create_or_reset(test_database: Any, role: str) -
     created = await _post(
         cookie,
         "/staff",
-        {"full_name": "Nope", "email": f"nope-{uuid.uuid4().hex}@example.test"},
+        {
+            "full_name": "Nope",
+            "email": f"nope-{uuid.uuid4().hex}@example.test",
+            "requested_role": "officer",
+        },
     )
     assert created.status_code == 403
     reset = await _post(cookie, f"/staff/{admin_id}/reset-password")
@@ -276,17 +280,159 @@ async def test_admin_resets_password_revokes_sessions_and_forces_change(
 
 
 async def test_cooperative_isolation(test_database: Any) -> None:
-    seed_a = await _seed(test_database, ("admin", "officer"), "staff-iso-a")
-    seed_b = await _seed(test_database, ("admin",), "staff-iso-b")
-    admin_a, officer_a = seed_a["user_ids"]
-    (admin_b,) = seed_b["user_ids"]
+    seed_a = await _seed(test_database, ("admin", "admin", "officer"), "staff-iso-a")
+    seed_b = await _seed(test_database, ("admin", "admin"), "staff-iso-b")
+    admin_a, _admin2_a, officer_a = seed_a["user_ids"]
+    admin_b = seed_b["user_ids"][0]
+    cookie_a, _ = await _enrolled_cookie(seed_a["slug"], seed_a["emails"][admin_a])
     cookie_b, _ = await _enrolled_cookie(seed_b["slug"], seed_b["emails"][admin_b])
     # Admin of B cannot reset a user of A, and A's email may exist in B.
     assert (await _post(cookie_b, f"/staff/{officer_a}/reset-password")).status_code == 404
     created = await _post(
         cookie_b,
         "/staff",
-        {"full_name": "Same Email", "email": seed_a["emails"][officer_a]},
+        {
+            "full_name": "Same Email",
+            "email": seed_a["emails"][officer_a],
+            "requested_role": "officer",
+        },
     )
     assert created.status_code == 201, created.text
+    assert created.json()["role_proposal"] == "created"
+    # The proposal exists only in B, never in A.
+    assert len(await _pending_proposals(cookie_b)) == 1
+    assert await _pending_proposals(cookie_a) == []
     assert admin_a != admin_b
+
+
+async def _staff_roles(cookie: str, user_id: str) -> list[str]:
+    staff = await _get(cookie, "/staff?page=1&page_size=100")
+    assert staff.status_code == 200, staff.text
+    for person in staff.json()["items"]:
+        if person["user_id"] == user_id:
+            return list(person["roles"])
+    raise AssertionError("created staff account not listed")
+
+
+async def _pending_proposals(cookie: str) -> list[dict[str, Any]]:
+    proposals = await _get(cookie, "/role-change-proposals?status=pending&page=1&page_size=100")
+    assert proposals.status_code == 200, proposals.text
+    return list(proposals.json()["items"])
+
+
+async def test_create_with_role_makes_pending_proposal_not_a_grant(
+    test_database: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    seed = await _seed(test_database, ("admin", "admin"), "staff-role-create")
+    admin_id, admin2_id = seed["user_ids"]
+    admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
+    email = f"role-{uuid.uuid4().hex}@example.test"
+
+    created = await _post(
+        admin_cookie,
+        "/staff",
+        {"full_name": "Role Person", "email": email, "requested_role": "officer"},
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["role_proposal"] == "created"
+    assert body["role_proposal_reason"] is None
+    # The role is not granted by creation; one pending proposal exists.
+    assert await _staff_roles(admin_cookie, body["user_id"]) == []
+    pending = await _pending_proposals(admin_cookie)
+    assert len(pending) == 1
+    assert pending[0]["target_user_id"] == body["user_id"]
+    assert pending[0]["role"] == "officer"
+    assert pending[0]["action"] == "add"
+    assert pending[0]["proposer_user_id"] == str(admin_id)
+
+    # The creating admin cannot approve their own proposal.
+    own = await _post(
+        admin_cookie, f"/auth/role-change-proposals/{pending[0]['proposal_id']}/approve"
+    )
+    assert own.status_code == 403
+    assert await _staff_roles(admin_cookie, body["user_id"]) == []
+
+    # A different admin approves and only then does the role apply.
+    admin2_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin2_id])
+    approved = await _post(
+        admin2_cookie, f"/auth/role-change-proposals/{pending[0]['proposal_id']}/approve"
+    )
+    assert approved.status_code == 200, approved.text
+    assert await _staff_roles(admin_cookie, body["user_id"]) == ["officer"]
+
+    # Audit names the requested role, never the temporary password.
+    conn = await asyncpg.connect(asyncpg_dsn(test_database.app_url))
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.cooperative_id',$1,true)", str(seed["cooperative_id"])
+            )
+            summary = await conn.fetchval(
+                "SELECT summary::text FROM audit_logs WHERE cooperative_id=$1 "
+                "AND action='staff_created' ORDER BY created_at DESC LIMIT 1",
+                seed["cooperative_id"],
+            )
+    finally:
+        await conn.close()
+    assert summary is not None
+    assert "officer" in str(summary)
+    assert body["temporary_password"] not in str(summary)
+    assert body["temporary_password"] not in caplog.text
+
+
+async def test_create_without_role_makes_no_proposal(test_database: Any) -> None:
+    seed = await _seed(test_database, ("admin", "admin"), "staff-no-role")
+    admin_id = seed["user_ids"][0]
+    admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
+    for requested in (None, ""):
+        body_in: dict[str, Any] = {
+            "full_name": "No Role",
+            "email": f"norole-{uuid.uuid4().hex}@example.test",
+        }
+        if requested is not None:
+            body_in["requested_role"] = requested
+        created = await _post(admin_cookie, "/staff", body_in)
+        assert created.status_code == 201, created.text
+        assert created.json()["role_proposal"] == "not_requested"
+        assert await _staff_roles(admin_cookie, created.json()["user_id"]) == []
+    assert await _pending_proposals(admin_cookie) == []
+
+
+async def test_create_with_role_single_admin_not_possible(test_database: Any) -> None:
+    seed = await _seed(test_database, ("admin",), "staff-role-single")
+    admin_id = seed["user_ids"][0]
+    admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
+    created = await _post(
+        admin_cookie,
+        "/staff",
+        {
+            "full_name": "Solo Role",
+            "email": f"solo-{uuid.uuid4().hex}@example.test",
+            "requested_role": "treasurer",
+        },
+    )
+    # The account is still created, with no role and a plain reason.
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["role_proposal"] == "not_possible"
+    assert "two active admins" in body["role_proposal_reason"]
+    assert await _staff_roles(admin_cookie, body["user_id"]) == []
+    assert await _pending_proposals(admin_cookie) == []
+
+
+async def test_create_with_invalid_role_refused(test_database: Any) -> None:
+    seed = await _seed(test_database, ("admin", "admin"), "staff-role-invalid")
+    admin_id = seed["user_ids"][0]
+    admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
+    created = await _post(
+        admin_cookie,
+        "/staff",
+        {
+            "full_name": "Bad Role",
+            "email": f"bad-{uuid.uuid4().hex}@example.test",
+            "requested_role": "superuser",
+        },
+    )
+    assert created.status_code == 422
+    assert await _pending_proposals(admin_cookie) == []

@@ -1254,7 +1254,14 @@ async def _audit_staff_account(
     action: str,
     target_user_id: uuid.UUID,
     ip: str | None,
+    requested_role: str | None = None,
 ) -> None:
+    summary: dict[str, Any] = {
+        "actor_user_id": str(current.user_id),
+        "target_user_id": str(target_user_id),
+    }
+    if requested_role is not None:
+        summary["requested_role"] = requested_role
     await append_audit(
         session,
         cooperative_id=current.cooperative_id,
@@ -1263,22 +1270,28 @@ async def _audit_staff_account(
         action=action,
         entity_type="user",
         entity_id=str(target_user_id),
-        summary={
-            "actor_user_id": str(current.user_id),
-            "target_user_id": str(target_user_id),
-        },
+        summary=summary,
         channel="web",
         ip=ip,
     )
 
 
 async def create_staff(
-    current: CurrentSession, full_name: str, email: str, ip: str | None
+    current: CurrentSession,
+    full_name: str,
+    email: str,
+    ip: str | None,
+    requested_role: str | None = None,
 ) -> dict[str, Any]:
     """Admin creates an active staff account with no role and a one-time
-    temporary password. Roles come only from the proposal flow."""
+    temporary password. An optional requested role only creates a
+    role-change proposal for a different admin to approve; it is never
+    granted by creation."""
     normalized_name = full_name.strip()
     normalized_email = email.strip().lower()
+    normalized_role = (requested_role or "").strip() or None
+    if normalized_role is not None and normalized_role not in VALID_ROLES:
+        raise UnprocessableEntity("Invalid role")
     if not normalized_name or len(normalized_name) > 200:
         raise UnprocessableEntity("Full name is required")
     if (
@@ -1316,6 +1329,25 @@ async def create_staff(
                 "full_name": normalized_name,
             },
         )
+        role_proposal = "not_requested"
+        role_proposal_reason: str | None = None
+        if normalized_role is not None:
+            try:
+                await _propose_role_change_in_session(
+                    session,
+                    current,
+                    user_id,
+                    normalized_role,
+                    "add",
+                    "Requested when adding this staff account",
+                    ip,
+                )
+                role_proposal = "created"
+            except Conflict as exc:
+                # e.g. only one active admin: the account is still created
+                # with no role, and the reason is returned plainly.
+                role_proposal = "not_possible"
+                role_proposal_reason = exc.message
         await _audit_staff_account(
             session,
             current=current,
@@ -1323,12 +1355,16 @@ async def create_staff(
             action="staff_created",
             target_user_id=user_id,
             ip=ip,
+            requested_role=normalized_role,
         )
     return {
         "user_id": str(user_id),
         "email": normalized_email,
         "full_name": normalized_name,
         "temporary_password": temporary,
+        "requested_role": normalized_role,
+        "role_proposal": role_proposal,
+        "role_proposal_reason": role_proposal_reason,
     }
 
 
@@ -1518,6 +1554,24 @@ async def propose_role_change(
     reason: str,
     ip: str | None,
 ) -> uuid.UUID:
+    async with transaction(current.cooperative_id) as session:
+        return await _propose_role_change_in_session(
+            session, current, target_user_id, role, action, reason, ip
+        )
+
+
+async def _propose_role_change_in_session(
+    session: AsyncSession,
+    current: CurrentSession,
+    target_user_id: uuid.UUID,
+    role: str,
+    action: str,
+    reason: str,
+    ip: str | None,
+) -> uuid.UUID:
+    """The one proposal path, inside the caller's transaction, so staff
+    creation can propose a role atomically with the account. Every guard
+    (admin proposer, two active admins, duplicates) applies unchanged."""
     if role not in VALID_ROLES:
         raise ValueError("Invalid role")
     if action not in {"add", "remove"}:
@@ -1526,85 +1580,84 @@ async def propose_role_change(
     if not reason or len(reason) > 500:
         raise Conflict("A reason of 1 to 500 characters is required")
 
-    async with transaction(current.cooperative_id) as session:
-        await _lock_cooperative_role_changes(session, current.cooperative_id)
-        actor_roles = await _require_current_admin(session, current)
-        await _expire_due_role_change_proposals(session, current.cooperative_id)
-        if await _active_admin_count(session, current.cooperative_id) < 2:
-            raise Conflict("At least two active admins are required for maker-checker role changes")
+    await _lock_cooperative_role_changes(session, current.cooperative_id)
+    actor_roles = await _require_current_admin(session, current)
+    await _expire_due_role_change_proposals(session, current.cooperative_id)
+    if await _active_admin_count(session, current.cooperative_id) < 2:
+        raise Conflict("At least two active admins are required for maker-checker role changes")
 
-        target = await session.execute(
-            text("SELECT 1 FROM users WHERE cooperative_id = :cooperative_id AND id = :user_id"),
-            {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
-        )
-        if target.scalar_one_or_none() is None:
-            raise NotFound("User not found")
-        current_role = await session.execute(
-            text(
-                "SELECT 1 FROM user_roles WHERE cooperative_id = :cooperative_id "
-                "AND user_id = :user_id AND role = :role"
-            ),
-            {
-                "cooperative_id": current.cooperative_id,
-                "user_id": target_user_id,
-                "role": role,
-            },
-        )
-        already_has_role = current_role.scalar_one_or_none() is not None
-        if action == "add" and already_has_role:
-            raise Conflict("Target already holds the proposed role")
-        if action == "remove" and not already_has_role:
-            raise Conflict("Target does not hold the role proposed for removal")
+    target = await session.execute(
+        text("SELECT 1 FROM users WHERE cooperative_id = :cooperative_id AND id = :user_id"),
+        {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
+    )
+    if target.scalar_one_or_none() is None:
+        raise NotFound("User not found")
+    current_role = await session.execute(
+        text(
+            "SELECT 1 FROM user_roles WHERE cooperative_id = :cooperative_id "
+            "AND user_id = :user_id AND role = :role"
+        ),
+        {
+            "cooperative_id": current.cooperative_id,
+            "user_id": target_user_id,
+            "role": role,
+        },
+    )
+    already_has_role = current_role.scalar_one_or_none() is not None
+    if action == "add" and already_has_role:
+        raise Conflict("Target already holds the proposed role")
+    if action == "remove" and not already_has_role:
+        raise Conflict("Target does not hold the role proposed for removal")
 
-        duplicate = await session.execute(
-            text(
-                "SELECT 1 FROM role_change_proposals WHERE cooperative_id = :cooperative_id "
-                "AND target_user_id = :target_user_id AND role = :role AND action = :action "
-                "AND status = 'pending' AND expires_at > now() LIMIT 1"
-            ),
-            {
-                "cooperative_id": current.cooperative_id,
-                "target_user_id": target_user_id,
-                "role": role,
-                "action": action,
-            },
-        )
-        if duplicate.scalar_one_or_none() is not None:
-            raise Conflict("A pending proposal already exists for this target, role and action")
+    duplicate = await session.execute(
+        text(
+            "SELECT 1 FROM role_change_proposals WHERE cooperative_id = :cooperative_id "
+            "AND target_user_id = :target_user_id AND role = :role AND action = :action "
+            "AND status = 'pending' AND expires_at > now() LIMIT 1"
+        ),
+        {
+            "cooperative_id": current.cooperative_id,
+            "target_user_id": target_user_id,
+            "role": role,
+            "action": action,
+        },
+    )
+    if duplicate.scalar_one_or_none() is not None:
+        raise Conflict("A pending proposal already exists for this target, role and action")
 
-        proposal_result = await session.execute(
-            text(
-                "INSERT INTO role_change_proposals "
-                "(cooperative_id, target_user_id, proposer_user_id, role, action, reason) "
-                "VALUES (:cooperative_id, :target_user_id, :proposer_user_id, :role, :action, :reason) "
-                "RETURNING id"
-            ),
-            {
-                "cooperative_id": current.cooperative_id,
-                "target_user_id": target_user_id,
-                "proposer_user_id": current.user_id,
-                "role": role,
-                "action": action,
-                "reason": reason,
-            },
-        )
-        proposal_id = uuid.UUID(str(proposal_result.scalar_one()))
-        await _audit_role_change(
-            session,
-            cooperative_id=current.cooperative_id,
-            proposal_id=proposal_id,
-            target_user_id=target_user_id,
-            actor_user_id=current.user_id,
-            actor_roles=actor_roles,
-            event="proposed",
-            role=role,
-            action=action,
-            reason=reason,
-            ip=ip,
-        )
-        await enqueue_action_notifications_safely(
-            session, current.cooperative_id, ROLE_CHANGE_APPROVAL, proposal_id
-        )
+    proposal_result = await session.execute(
+        text(
+            "INSERT INTO role_change_proposals "
+            "(cooperative_id, target_user_id, proposer_user_id, role, action, reason) "
+            "VALUES (:cooperative_id, :target_user_id, :proposer_user_id, :role, :action, :reason) "
+            "RETURNING id"
+        ),
+        {
+            "cooperative_id": current.cooperative_id,
+            "target_user_id": target_user_id,
+            "proposer_user_id": current.user_id,
+            "role": role,
+            "action": action,
+            "reason": reason,
+        },
+    )
+    proposal_id = uuid.UUID(str(proposal_result.scalar_one()))
+    await _audit_role_change(
+        session,
+        cooperative_id=current.cooperative_id,
+        proposal_id=proposal_id,
+        target_user_id=target_user_id,
+        actor_user_id=current.user_id,
+        actor_roles=actor_roles,
+        event="proposed",
+        role=role,
+        action=action,
+        reason=reason,
+        ip=ip,
+    )
+    await enqueue_action_notifications_safely(
+        session, current.cooperative_id, ROLE_CHANGE_APPROVAL, proposal_id
+    )
     return proposal_id
 
 

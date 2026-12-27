@@ -154,7 +154,12 @@ export default function StaffPage() {
           />
         </div>
       )}
-      <AddStaffBox onCreated={() => void queryClient.invalidateQueries({ queryKey: ["staff"] })} />
+      <AddStaffBox
+        onCreated={() => {
+          void queryClient.invalidateQueries({ queryKey: ["staff"] });
+          void queryClient.invalidateQueries({ queryKey: ["role-change-proposals"] });
+        }}
+      />
       <section className="mb-8 rounded-card border border-border bg-surface p-4 sm:p-5">
         <h2 className="font-serif text-xl font-semibold">Propose a role change</h2>
         <p className="mt-1 text-sm text-muted">
@@ -703,16 +708,24 @@ export function TemporaryPasswordBox({ password }: { password: string }) {
 
 export function AddStaffBox({
   initialTemporaryPassword,
+  initialRoleProposal,
   onCreated,
 }: {
   initialTemporaryPassword?: string;
+  initialRoleProposal?: {
+    status: "created" | "not_requested" | "not_possible";
+    reason: string | null;
+  };
   onCreated?: () => void;
 }) {
   const [temporaryPassword, setTemporaryPassword] = useState(initialTemporaryPassword);
+  const [roleProposal, setRoleProposal] = useState(initialRoleProposal);
   const create = useMutation({
-    mutationFn: (body: { full_name: string; email: string }) => createStaff(body),
+    mutationFn: (body: { full_name: string; email: string; requested_role?: string }) =>
+      createStaff(body),
     onSuccess: (result) => {
       setTemporaryPassword(result.temporary_password);
+      setRoleProposal({ status: result.role_proposal, reason: result.role_proposal_reason });
       onCreated?.();
     },
   });
@@ -720,17 +733,19 @@ export function AddStaffBox({
     <section className="mb-8 rounded-card border border-border bg-surface p-4 sm:p-5">
       <h2 className="font-serif text-xl font-semibold">Add staff</h2>
       <p className="mt-1 text-sm text-muted">
-        The new account has no role. Give it a role afterwards through a role-change proposal
-        approved by a different admin.
+        The new account starts with no role. Choosing a role below only sends a role-change proposal
+        for a different admin to approve.
       </p>
       <form
         className="mt-4 grid gap-4 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
+          const requestedRole = String(fields.get("requested_role") ?? "");
           create.mutate({
             full_name: String(fields.get("full_name") ?? "").trim(),
             email: String(fields.get("email") ?? "").trim(),
+            ...(requestedRole ? { requested_role: requestedRole } : {}),
           });
         }}
       >
@@ -741,6 +756,21 @@ export function AddStaffBox({
         <label className="text-sm font-medium">
           Email
           <Input required name="email" type="email" maxLength={320} autoComplete="email" />
+        </label>
+        <label className="text-sm font-medium sm:col-span-2">
+          Role
+          <Select className="mt-1 min-h-11 w-full" name="requested_role" defaultValue="">
+            <option value="">No role yet</option>
+            {roles.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </Select>
+          <span className="mt-1 block text-sm font-normal text-muted">
+            A different admin must approve this role before the person gets access to its pages.
+            They can log in and set their password in the meantime.
+          </span>
         </label>
         {create.isError && (
           <p className="text-sm text-danger sm:col-span-2" role="alert">
@@ -754,6 +784,23 @@ export function AddStaffBox({
         </div>
       </form>
       {temporaryPassword && <TemporaryPasswordBox password={temporaryPassword} />}
+      {roleProposal?.status === "created" && (
+        <p className="mt-3 text-sm text-success" role="status">
+          Role proposal sent for approval. It appears in the role-change proposals below.
+        </p>
+      )}
+      {roleProposal?.status === "not_possible" && (
+        <p className="mt-3 text-sm text-warning" role="status">
+          The account was created with no role. The role proposal was not possible:{" "}
+          {roleProposal.reason ?? "a different admin is needed to approve it."} Propose the role
+          later from this page.
+        </p>
+      )}
+      {roleProposal?.status === "not_requested" && (
+        <p className="mt-3 text-sm text-muted" role="status">
+          No role was requested. Propose a role later from this page when you are ready.
+        </p>
+      )}
     </section>
   );
 }
