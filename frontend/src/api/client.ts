@@ -859,11 +859,18 @@ export async function getStaff(
   return request<StaffPage>(`/staff?${query.toString()}`);
 }
 
-export function createStaff(body: { full_name: string; email: string }): Promise<{
+export function createStaff(body: {
+  full_name: string;
+  email: string;
+  requested_role?: string;
+}): Promise<{
   user_id: string;
   email: string;
   full_name: string;
   temporary_password: string;
+  requested_role: string | null;
+  role_proposal: "created" | "not_requested" | "not_possible";
+  role_proposal_reason: string | null;
 }> {
   return request("/staff", {
     method: "POST",
