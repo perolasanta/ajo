@@ -436,3 +436,301 @@ async def test_create_with_invalid_role_refused(test_database: Any) -> None:
     )
     assert created.status_code == 422
     assert await _pending_proposals(admin_cookie) == []
+
+
+async def _patch(cookie: str, path: str, body: dict[str, Any]) -> httpx.Response:
+    async with _client(cookie) as client:
+        csrf = (await client.get("/api/v1/auth/csrf")).json()["csrf_token"]
+        return await client.patch(f"/api/v1{path}", headers={"X-CSRF-Token": csrf}, json=body)
+
+
+async def _staff_status(cookie: str, user_id: str) -> str:
+    staff = await _get(cookie, "/staff?page=1&page_size=100")
+    assert staff.status_code == 200, staff.text
+    for person in staff.json()["items"]:
+        if person["user_id"] == user_id:
+            return str(person["status"])
+    raise AssertionError("staff account not listed")
+
+
+async def _audit_summary(test_database: Any, cooperative_id: Any, action: str) -> str:
+    conn = await asyncpg.connect(asyncpg_dsn(test_database.app_url))
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.cooperative_id',$1,true)", str(cooperative_id)
+            )
+            summary = await conn.fetchval(
+                "SELECT summary::text FROM audit_logs WHERE cooperative_id=$1 "
+                "AND action=$2 ORDER BY created_at DESC LIMIT 1",
+                cooperative_id,
+                action,
+            )
+    finally:
+        await conn.close()
+    assert summary is not None
+    return str(summary)
+
+
+async def test_deactivate_blocks_login_revokes_sessions_reactivate_forces_change(
+    test_database: Any,
+) -> None:
+    seed = await _seed(test_database, ("admin", "admin", "officer"), "staff-deactivate")
+    admin_id, _admin2_id, officer_id = seed["user_ids"]
+    admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
+    officer_cookie, officer_secret = await _enrolled_cookie(
+        seed["slug"], seed["emails"][officer_id]
+    )
+    assert (await _get(officer_cookie, "/auth/me")).status_code == 200
+
+    # A staff Telegram link exists and must be deleted on deactivation.
+    conn = await asyncpg.connect(asyncpg_dsn(test_database.app_url))
+    try:
+        await conn.execute(
+            "SELECT set_config('app.cooperative_id', $1, false)", str(seed["cooperative_id"])
+        )
+        await conn.execute(
+            "INSERT INTO telegram_links (cooperative_id, user_id, chat_id) VALUES ($1, $2, $3)",
+            seed["cooperative_id"],
+            officer_id,
+            f"chat-{seed['cooperative_id'].hex}",
+        )
+    finally:
+        await conn.close()
+
+    deactivated = await _post(admin_cookie, f"/staff/{officer_id}/deactivate")
+    assert deactivated.status_code == 200, deactivated.text
+    assert deactivated.json()["status"] == "disabled"
+    assert await _staff_status(admin_cookie, str(officer_id)) == "disabled"
+
+    # Signed out everywhere and cannot log in again.
+    assert (await _get(officer_cookie, "/auth/me")).status_code == 403
+    login, cookie = await _login_cookie(
+        seed["slug"], seed["emails"][officer_id], PASSWORD, officer_secret
+    )
+    assert cookie is None
+    assert login.data.get("error") == "invalid_credentials"
+
+    conn = await asyncpg.connect(asyncpg_dsn(test_database.app_url))
+    try:
+        await conn.execute(
+            "SELECT set_config('app.cooperative_id', $1, false)", str(seed["cooperative_id"])
+        )
+        links = await conn.fetchval(
+            "SELECT count(*) FROM telegram_links WHERE cooperative_id=$1 AND user_id=$2",
+            seed["cooperative_id"],
+            officer_id,
+        )
+        live_sessions = await conn.fetchval(
+            "SELECT count(*) FROM user_sessions WHERE cooperative_id=$1 AND user_id=$2 "
+            "AND revoked_at IS NULL",
+            seed["cooperative_id"],
+            officer_id,
+        )
+    finally:
+        await conn.close()
+    assert links == 0
+    assert live_sessions == 0
+
+    summary = await _audit_summary(test_database, seed["cooperative_id"], "staff_deactivated")
+    assert str(admin_id) in summary
+    assert str(officer_id) in summary
+
+    reactivated = await _post(admin_cookie, f"/staff/{officer_id}/reactivate")
+    assert reactivated.status_code == 200, reactivated.text
+    assert reactivated.json()["status"] == "active"
+    assert await _staff_status(admin_cookie, str(officer_id)) == "active"
+    # Roles are unchanged by deactivation/reactivation.
+    assert await _staff_roles(admin_cookie, str(officer_id)) == ["officer"]
+
+    # Reactivation forces a password change before any other page.
+    login, cookie = await _login_cookie(
+        seed["slug"], seed["emails"][officer_id], PASSWORD, officer_secret
+    )
+    assert cookie is not None, login.data
+    assert login.data["must_change_password"] is True
+    assert (await _get(cookie, "/members")).status_code == 403
+    changed = await _post(
+        cookie,
+        "/me/password",
+        {"current_password": PASSWORD, "new_password": NEW_PASSWORD},
+    )
+    assert changed.status_code == 200, changed.text
+    assert (await _get(cookie, "/members")).status_code == 200
+
+    summary = await _audit_summary(test_database, seed["cooperative_id"], "staff_reactivated")
+    assert str(admin_id) in summary
+    assert str(officer_id) in summary
+
+
+async def test_deactivate_refusals(test_database: Any) -> None:
+    seed = await _seed(
+        test_database, ("admin", "admin", "officer", "treasurer"), "staff-deact-refuse"
+    )
+    admin_id, admin2_id, officer_id, treasurer_id = seed["user_ids"]
+    admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
+    officer_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][officer_id])
+
+    # Yourself and a target who holds the admin role are refused.
+    assert (await _post(admin_cookie, f"/staff/{admin_id}/deactivate")).status_code == 409
+    admin_target = await _post(admin_cookie, f"/staff/{admin2_id}/deactivate")
+    assert admin_target.status_code == 409
+    assert "admin role" in admin_target.text
+    # Non-admins cannot deactivate or reactivate anyone.
+    assert (await _post(officer_cookie, f"/staff/{treasurer_id}/deactivate")).status_code == 403
+    assert (await _post(officer_cookie, f"/staff/{treasurer_id}/reactivate")).status_code == 403
+
+    # The disabled System account can be neither deactivated nor reactivated.
+    system_id = uuid.uuid4()
+    conn = await asyncpg.connect(asyncpg_dsn(test_database.app_url))
+    try:
+        await conn.execute(
+            "SELECT set_config('app.cooperative_id', $1, false)", str(seed["cooperative_id"])
+        )
+        await conn.execute(
+            "INSERT INTO users (id, cooperative_id, email, password_hash, status, full_name) "
+            "VALUES ($1, $2, 'system@ajo.invalid', 'unused', 'disabled', 'System')",
+            system_id,
+            seed["cooperative_id"],
+        )
+    finally:
+        await conn.close()
+    assert (await _post(admin_cookie, f"/staff/{system_id}/deactivate")).status_code == 409
+    assert (await _post(admin_cookie, f"/staff/{system_id}/reactivate")).status_code == 409
+
+    # Double deactivate / double reactivate are refused, not silent.
+    assert (await _post(admin_cookie, f"/staff/{officer_id}/deactivate")).status_code == 200
+    assert (await _post(admin_cookie, f"/staff/{officer_id}/deactivate")).status_code == 409
+    assert (await _post(admin_cookie, f"/staff/{officer_id}/reactivate")).status_code == 200
+    assert (await _post(admin_cookie, f"/staff/{officer_id}/reactivate")).status_code == 409
+    # Unknown user is a plain 404.
+    assert (await _post(admin_cookie, f"/staff/{uuid.uuid4()}/deactivate")).status_code == 404
+
+    # The last active admin cannot be deactivated (here, themselves).
+    solo = await _seed(test_database, ("admin", "officer"), "staff-deact-solo")
+    solo_admin = solo["user_ids"][0]
+    solo_cookie, _ = await _enrolled_cookie(solo["slug"], solo["emails"][solo_admin])
+    assert (await _post(solo_cookie, f"/staff/{solo_admin}/deactivate")).status_code == 409
+
+
+async def test_deactivated_officer_not_eligible_no_alert_no_badge(
+    test_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("EMAIL_ENABLED", "true")
+    monkeypatch.setenv("TELEGRAM_ENABLED", "false")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://app.example.test")
+    get_settings.cache_clear()
+    try:
+        seed = await _seed(
+            test_database,
+            ("admin", "admin", "officer", "treasurer"),
+            "staff-deact-eligible",
+        )
+        admin_id, _admin2_id, officer_id, treasurer_id = seed["user_ids"]
+        admin_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][admin_id])
+        officer_cookie, _ = await _enrolled_cookie(seed["slug"], seed["emails"][officer_id])
+        treasurer_cookie, _ = await _enrolled_cookie(
+            seed["slug"], seed["emails"][treasurer_id]
+        )
+        named = await _patch(admin_cookie, f"/staff/{officer_id}", {"full_name": "Officer Name"})
+        assert named.status_code == 200, named.text
+
+        member_id = uuid.uuid4()
+        conn = await asyncpg.connect(asyncpg_dsn(test_database.app_url))
+        try:
+            await conn.execute(
+                "SELECT set_config('app.cooperative_id', $1, false)", str(seed["cooperative_id"])
+            )
+            await conn.execute(
+                "INSERT INTO members (id, cooperative_id, member_no, full_name, phone_e164, "
+                "status) VALUES ($1, $2, $3, 'Member One', '+2348000000000', 'active')",
+                member_id,
+                seed["cooperative_id"],
+                f"M-{seed['cooperative_id'].hex[:8]}",
+            )
+        finally:
+            await conn.close()
+
+        async def record(reference: str) -> str:
+            async with _client(officer_cookie) as client:
+                csrf = (await client.get("/api/v1/auth/csrf")).json()["csrf_token"]
+                response = await client.post(
+                    "/api/v1/payments",
+                    headers={"X-CSRF-Token": csrf, "Idempotency-Key": reference},
+                    json={
+                        "member_id": str(member_id),
+                        "channel": "bank_transfer",
+                        "purpose": "savings",
+                        "amount_kobo": 100_000,
+                        "provider_reference": reference,
+                        "received_on": "2026-12-27",
+                    },
+                )
+            assert response.status_code == 200, response.text
+            return str(response.json()["id"])
+
+        # While active, the treasurer is the eligible confirmer and is alerted.
+        first_id = await record(f"DEACT-A-{seed['cooperative_id'].hex}")
+        summary = await _get(treasurer_cookie, "/notifications/summary")
+        assert summary.json()["payments"]["awaiting_confirmation"] == 1
+
+        assert (await _post(admin_cookie, f"/staff/{treasurer_id}/deactivate")).status_code == 200
+        # No badge for the deactivated treasurer: their session is gone.
+        assert (await _get(treasurer_cookie, "/notifications/summary")).status_code == 403
+
+        # A new pending payment now has nobody eligible: no alert, warning shown.
+        second_id = await record(f"DEACT-B-{seed['cooperative_id'].hex}")
+        listing = await _get(officer_cookie, "/payments?status=pending&page_size=100")
+        assert listing.status_code == 200, listing.text
+        item = next(i for i in listing.json()["items"] if i["id"] == second_id)
+        assert item["no_eligible_confirmer"] is True
+        officer_summary = await _get(officer_cookie, "/notifications/summary")
+        assert officer_summary.json()["payments"]["awaiting_confirmation"] == 0
+
+        conn = await asyncpg.connect(asyncpg_dsn(test_database.app_url))
+        try:
+            await conn.execute(
+                "SELECT set_config('app.cooperative_id', $1, false)", str(seed["cooperative_id"])
+            )
+            rows = await conn.fetch(
+                "SELECT recipient_user_id, entity_id FROM notifications "
+                "WHERE cooperative_id=$1 AND kind='payment_confirmation'",
+                seed["cooperative_id"],
+            )
+        finally:
+            await conn.close()
+        alerted = {(str(row["recipient_user_id"]), str(row["entity_id"])) for row in rows}
+        assert (str(treasurer_id), first_id) in alerted
+        assert (str(treasurer_id), second_id) not in alerted
+
+        # Past payments and audit rows still show the recorder's name after
+        # the recorder is deactivated; nothing is hard-deleted.
+        assert (await _post(admin_cookie, f"/staff/{officer_id}/deactivate")).status_code == 200
+        listing = await _get(admin_cookie, "/payments?status=pending&page_size=100")
+        assert listing.status_code == 200, listing.text
+        item = next(i for i in listing.json()["items"] if i["id"] == first_id)
+        assert "Officer Name" in item["recorded_by_name"]
+        audit = await _get(
+            admin_cookie,
+            f"/audit-events?action=payment_transfer_recorded&actor_id={officer_id}&page_size=100",
+        )
+        assert audit.status_code == 200, audit.text
+        assert audit.json()["items"]
+        assert "Officer Name" in audit.json()["items"][0]["actor_display_name"]
+    finally:
+        get_settings.cache_clear()
+
+
+async def test_deactivate_cooperative_isolation(test_database: Any) -> None:
+    seed_a = await _seed(test_database, ("admin", "admin", "officer"), "staff-deact-iso-a")
+    seed_b = await _seed(test_database, ("admin", "admin"), "staff-deact-iso-b")
+    admin_a, _admin2_a, officer_a = seed_a["user_ids"]
+    admin_b = seed_b["user_ids"][0]
+    cookie_a, _ = await _enrolled_cookie(seed_a["slug"], seed_a["emails"][admin_a])
+    cookie_b, _ = await _enrolled_cookie(seed_b["slug"], seed_b["emails"][admin_b])
+    # Admin of B cannot deactivate or reactivate a user of A.
+    assert (await _post(cookie_b, f"/staff/{officer_a}/deactivate")).status_code == 404
+    assert (await _post(cookie_b, f"/staff/{officer_a}/reactivate")).status_code == 404
+    assert await _staff_status(cookie_a, str(officer_a)) == "active"
