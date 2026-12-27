@@ -842,7 +842,8 @@ async def verify_pending_mfa(
                 """
                 SELECT s.id AS session_id, s.user_id, s.csrf_token_hash, s.mfa_pending,
                        s.authenticated_at, s.expires_at, s.last_seen_at,
-                       u.email, u.mfa_secret_encrypted, u.mfa_enabled_at, u.locked_until
+                       u.email, u.mfa_secret_encrypted, u.mfa_enabled_at, u.locked_until,
+                       u.must_change_password
                   FROM user_sessions AS s
                   JOIN users AS u ON u.cooperative_id = s.cooperative_id AND u.id = s.user_id
                  WHERE s.cooperative_id = :cooperative_id AND s.token_hash = :token_hash
