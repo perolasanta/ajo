@@ -193,7 +193,13 @@ test("disabled rows offer reactivate; none for yourself or the System account", 
     { person: officer, currentUserId: "u1" },
     { person: disabled, currentUserId: "u1" },
     {
-      person: { ...officer, email: "system@ajo.invalid", full_name: "System", status: "disabled", roles: [] },
+      person: {
+        ...officer,
+        email: "system@ajo.invalid",
+        full_name: "System",
+        status: "disabled",
+        roles: [],
+      },
       currentUserId: "admin1",
     },
   ]) {

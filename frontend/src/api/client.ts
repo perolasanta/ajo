@@ -887,6 +887,22 @@ export function resetStaffPassword(
   });
 }
 
+export function deactivateStaff(
+  userId: string,
+): Promise<{ user_id: string; status: "active" | "disabled" }> {
+  return request(`/staff/${encodeURIComponent(userId)}/deactivate`, {
+    method: "POST",
+  });
+}
+
+export function reactivateStaff(
+  userId: string,
+): Promise<{ user_id: string; status: "active" | "disabled" }> {
+  return request(`/staff/${encodeURIComponent(userId)}/reactivate`, {
+    method: "POST",
+  });
+}
+
 export function updateStaffFullName(
   userId: string,
   fullName: string | null,
