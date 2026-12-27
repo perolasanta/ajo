@@ -8,6 +8,7 @@ import { Card } from "../ui/Card";
 import { Input } from "../ui/Input";
 type LoginReply = {
   mfa_required?: boolean;
+  must_change_password?: boolean;
   provisioning_uri?: string;
   mfa_enrollment?: { provisioning_uri?: string };
 };
@@ -53,6 +54,7 @@ export default function LoginPage() {
         setEnrollment({ uri: setup.provisioning_uri, secret });
         setStage("enroll");
       } else if (data.mfa_required) setStage("verify");
+      else if (data.must_change_password) navigate("/change-password", { replace: true });
       else navigate(DEFAULT_LANDING_PATH, { replace: true });
     } catch {
       setError("We couldn’t sign you in with those details.");
@@ -61,12 +63,14 @@ export default function LoginPage() {
   async function verify(endpoint: "/auth/mfa/enroll" | "/auth/mfa/verify") {
     setError("");
     try {
-      await request(endpoint, {
+      const data = await request<LoginReply>(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
-      navigate(DEFAULT_LANDING_PATH, { replace: true });
+      navigate(data.must_change_password ? "/change-password" : DEFAULT_LANDING_PATH, {
+        replace: true,
+      });
     } catch {
       setError("We couldn’t sign you in with those details.");
     }

@@ -36,6 +36,7 @@ type Session = {
   full_name?: string | null;
   roles: string[];
   mfa_enabled?: boolean;
+  must_change_password?: boolean;
 };
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -64,6 +65,7 @@ const PaymentsPage = lazy(() => import("./pages/PaymentsPage"));
 const CollectionRequestsPage = lazy(() => import("./pages/CollectionRequestsPage"));
 const PaymentReceiptPage = lazy(() => import("./pages/PaymentReceiptPage"));
 const AccountPage = lazy(() => import("./pages/AccountPage"));
+const ChangePasswordPage = lazy(() => import("./pages/ChangePasswordPage"));
 
 const fakeMembers: MemberListItem[] = [
   {
@@ -277,7 +279,7 @@ function ProtectedShell() {
   const notificationSummary = useQuery({
     queryKey: ["notification-summary", session.data?.user_id],
     queryFn: getNotificationSummary,
-    enabled: Boolean(session.data),
+    enabled: Boolean(session.data) && !session.data?.must_change_password,
     refetchInterval: () => (document.visibilityState === "visible" ? 60_000 : false),
     refetchOnWindowFocus: true,
   });
@@ -307,9 +309,12 @@ function ProtectedShell() {
   if (session.isPending) return <LoadingPage />;
   if (session.isError || !session.data) return <Navigate to="/login" replace />;
   const currentPath = location.pathname.split(/[?#]/, 1)[0].replace(/\/+$/, "");
+  if (session.data.must_change_password && currentPath !== "/change-password")
+    return <Navigate to="/change-password" replace />;
   if (
     !session.data.roles.some((role) => role !== "member") &&
     currentPath !== "/account" &&
+    currentPath !== "/change-password" &&
     currentPath !== "/notifications"
   )
     return <main className="p-8">Your account does not have officer access.</main>;
@@ -453,6 +458,7 @@ export default function App() {
         <Route path="/settings" element={<CooperativeSettingsPage />} />
         <Route path="/staff" element={<StaffPage />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/notifications" element={<Navigate to="/account" replace />} />
       </Route>
       <Route path="*" element={<Navigate to={DEFAULT_LANDING_PATH} replace />} />

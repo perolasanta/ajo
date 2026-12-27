@@ -5,11 +5,13 @@ import { Navigate } from "react-router-dom";
 import {
   ApiError,
   createRoleChangeProposal,
+  createStaff,
   decideRoleChangeProposal,
   getRoleChangeProposals,
   getNotificationSummary,
   getStaff,
   request,
+  resetStaffPassword,
   updateStaffFullName,
 } from "../api/client";
 import type { RoleChangeProposal, StaffRecord, StaffRole } from "../api/schema";
@@ -17,6 +19,7 @@ import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { PageHeader } from "../ui/PageHeader";
+import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 
 const pageSize = 25;
@@ -151,6 +154,7 @@ export default function StaffPage() {
           />
         </div>
       )}
+      <AddStaffBox onCreated={() => void queryClient.invalidateQueries({ queryKey: ["staff"] })} />
       <section className="mb-8 rounded-card border border-border bg-surface p-4 sm:p-5">
         <h2 className="font-serif text-xl font-semibold">Propose a role change</h2>
         <p className="mt-1 text-sm text-muted">
@@ -305,14 +309,27 @@ export default function StaffPage() {
         )}
         {staff.data && staff.data.items.length > 0 && (
           <div className="overflow-hidden rounded-card border border-border bg-surface">
-            <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Staff directory table">
+            <div
+              className="hidden overflow-x-auto md:block"
+              tabIndex={0}
+              role="region"
+              aria-label="Staff directory table"
+            >
               <table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="border-b border-border bg-[#FAF9F6] text-[11px] uppercase tracking-[0.12em] text-muted">
                   <tr>
-                    <th scope="col" className="px-4 py-3">Staff member</th>
-                    <th scope="col" className="px-4 py-3">Roles</th>
-                    <th scope="col" className="px-4 py-3">Status</th>
-                    <th scope="col" className="px-4 py-3">Created</th>
+                    <th scope="col" className="px-4 py-3">
+                      Staff member
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Roles
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Created
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -333,6 +350,7 @@ export default function StaffPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {formatDate(person.created_at)}
+                        <StaffResetPassword person={person} currentUserId={session.data.user_id} />
                       </td>
                     </tr>
                   ))}
@@ -356,6 +374,7 @@ export default function StaffPage() {
                     <Badge>{person.status}</Badge>
                     <span>{formatDate(person.created_at)}</span>
                   </div>
+                  <StaffResetPassword person={person} currentUserId={session.data.user_id} />
                 </article>
               ))}
             </div>
@@ -645,5 +664,168 @@ function StaffNameCell({
         Cancel
       </Button>
     </form>
+  );
+}
+
+export function TemporaryPasswordBox({ password }: { password: string }) {
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
+  return (
+    <div className="mt-4 rounded-control border border-warning/40 bg-warning-soft p-3">
+      <p className="break-all font-mono text-sm font-semibold">{password}</p>
+      <p className="mt-1 text-sm">
+        Share this with the person in private. It is shown only once. They must change it at first
+        login.
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            void navigator.clipboard
+              .writeText(password)
+              .then(() => setCopied(true))
+              .catch(() => setCopyError("Copy failed. Please copy it manually."));
+          }}
+        >
+          {copied ? "Copied" : "Copy"}
+        </Button>
+        {copyError && (
+          <span className="text-sm text-danger" role="alert">
+            {copyError}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AddStaffBox({
+  initialTemporaryPassword,
+  onCreated,
+}: {
+  initialTemporaryPassword?: string;
+  onCreated?: () => void;
+}) {
+  const [temporaryPassword, setTemporaryPassword] = useState(initialTemporaryPassword);
+  const create = useMutation({
+    mutationFn: (body: { full_name: string; email: string }) => createStaff(body),
+    onSuccess: (result) => {
+      setTemporaryPassword(result.temporary_password);
+      onCreated?.();
+    },
+  });
+  return (
+    <section className="mb-8 rounded-card border border-border bg-surface p-4 sm:p-5">
+      <h2 className="font-serif text-xl font-semibold">Add staff</h2>
+      <p className="mt-1 text-sm text-muted">
+        The new account has no role. Give it a role afterwards through a role-change proposal
+        approved by a different admin.
+      </p>
+      <form
+        className="mt-4 grid gap-4 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          create.mutate({
+            full_name: String(fields.get("full_name") ?? "").trim(),
+            email: String(fields.get("email") ?? "").trim(),
+          });
+        }}
+      >
+        <label className="text-sm font-medium">
+          Full name
+          <Input required name="full_name" maxLength={200} autoComplete="name" />
+        </label>
+        <label className="text-sm font-medium">
+          Email
+          <Input required name="email" type="email" maxLength={320} autoComplete="email" />
+        </label>
+        {create.isError && (
+          <p className="text-sm text-danger sm:col-span-2" role="alert">
+            {errorMessage(create.error, "The staff account could not be created.")}
+          </p>
+        )}
+        <div className="sm:col-span-2">
+          <Button type="submit" loading={create.isPending}>
+            Add staff
+          </Button>
+        </div>
+      </form>
+      {temporaryPassword && <TemporaryPasswordBox password={temporaryPassword} />}
+    </section>
+  );
+}
+
+export function StaffResetPassword({
+  person,
+  currentUserId,
+  initialConfirming = false,
+  initialTemporaryPassword,
+}: {
+  person: StaffRecord;
+  currentUserId: string;
+  initialConfirming?: boolean;
+  initialTemporaryPassword?: string;
+}) {
+  const [confirming, setConfirming] = useState(initialConfirming);
+  const [temporaryPassword, setTemporaryPassword] = useState(initialTemporaryPassword);
+  const reset = useMutation({
+    mutationFn: () => resetStaffPassword(person.user_id),
+    onSuccess: (result) => {
+      setTemporaryPassword(result.temporary_password);
+      setConfirming(false);
+    },
+  });
+  if (
+    person.user_id === currentUserId ||
+    person.roles.includes("admin") ||
+    person.status !== "active"
+  )
+    return null;
+  const displayName = person.full_name?.trim()
+    ? `${person.full_name.trim()} (${person.email})`
+    : person.email;
+  return (
+    <div className="mt-2">
+      {!confirming && !temporaryPassword && (
+        <Button type="button" size="sm" variant="secondary" onClick={() => setConfirming(true)}>
+          Reset password
+        </Button>
+      )}
+      {confirming && (
+        <div className="rounded-control border border-warning/40 bg-warning-soft p-3">
+          <p className="text-sm font-medium">Reset password for {displayName}?</p>
+          <p className="mt-1 text-sm text-muted">
+            Their current password and sessions will stop working.
+          </p>
+          {reset.isError && (
+            <p className="mt-2 text-sm text-danger" role="alert">
+              {errorMessage(reset.error, "The password could not be reset.")}
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              loading={reset.isPending}
+              onClick={() => reset.mutate()}
+            >
+              Confirm reset
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {temporaryPassword && <TemporaryPasswordBox password={temporaryPassword} />}
+    </div>
   );
 }
