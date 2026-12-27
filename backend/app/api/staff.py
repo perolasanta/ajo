@@ -20,6 +20,9 @@ router = APIRouter(tags=["staff"])
 class StaffCreateBody(BaseModel):
     full_name: str = Field(min_length=1, max_length=200)
     email: str = Field(min_length=3, max_length=320)
+    requested_role: Literal["officer", "committee", "treasurer", "admin", "auditor", ""] | None = (
+        None
+    )
 
 
 class StaffCreatedResponse(BaseModel):
@@ -27,6 +30,9 @@ class StaffCreatedResponse(BaseModel):
     email: str
     full_name: str
     temporary_password: str
+    requested_role: Literal["officer", "committee", "treasurer", "admin", "auditor"] | None
+    role_proposal: Literal["created", "not_requested", "not_possible"]
+    role_proposal_reason: str | None
 
 
 class StaffPasswordResetResponse(BaseModel):
@@ -128,7 +134,9 @@ async def create_staff(
     request: Request,
     current: Annotated[CurrentSession, Depends(current_session)],
 ) -> dict[str, object]:
-    return await service.create_staff(current, body.full_name, body.email, client_ip(request))
+    return await service.create_staff(
+        current, body.full_name, body.email, client_ip(request), body.requested_role
+    )
 
 
 @router.post(
