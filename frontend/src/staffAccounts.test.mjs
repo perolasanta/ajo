@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+// Render the REAL staff-account components with the same test-only query and
+// button stand-ins as the member Telegram tests.
+const here = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const esbuild = require("esbuild");
+const outfile = path.join(mkdtempSync(path.join(tmpdir(), "ajo-staff-accounts-")), "bundle.cjs");
+await esbuild.build({
+  stdin: {
+    contents: `
+      import React from "react";
+      import { renderToStaticMarkup } from "react-dom/server";
+      import { MemoryRouter } from "react-router-dom";
+      import { AddStaffBox, StaffResetPassword } from "./pages/StaffPage.tsx";
+      import { ForcedChangePasswordScreen } from "./pages/ChangePasswordPage.tsx";
+      function render(element) {
+        globalThis.__UI_STATE__ = { data: {} };
+        globalThis.__UI_STATE_BUTTONS__ = [];
+        const html = renderToStaticMarkup(
+          React.createElement(MemoryRouter, null, element));
+        return { html, buttons: globalThis.__UI_STATE_BUTTONS__ };
+      }
+      export function renderAdd(props) {
+        return render(React.createElement(AddStaffBox, props));
+      }
+      export function renderReset(props) {
+        return render(React.createElement(StaffResetPassword, props));
+      }
+      export function renderForced(props) {
+        return render(React.createElement(ForcedChangePasswordScreen, props));
+      }
+    `,
+    resolveDir: here,
+    loader: "tsx",
+  },
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node20",
+  outfile,
+  alias: { "@tanstack/react-query": path.join(here, "testSupport", "queryStub.mjs") },
+  plugins: [
+    {
+      name: "capture-buttons",
+      setup(build) {
+        build.onResolve({ filter: /Button$/ }, (args) =>
+          args.path === "../ui/Button" || args.path === "./Button"
+            ? { path: path.join(here, "testSupport", "buttonStub.mjs") }
+            : undefined,
+        );
+      },
+    },
+  ],
+  logLevel: "error",
+});
+const { renderAdd, renderReset, renderForced } = require(outfile);
+
+const officer = {
+  user_id: "u1",
+  email: "officer@example.test",
+  full_name: "Officer One",
+  status: "active",
+  roles: ["officer"],
+  created_at: "2026-01-01T00:00:00Z",
+};
+
+test("add staff form asks for full name and email", () => {
+  const { html, buttons } = renderAdd({});
+  assert.match(html, /Add staff/);
+  assert.match(html, /Full name/);
+  assert.match(html, /Email/);
+  assert.ok(buttons.some((button) => button.text === "Add staff"));
+});
+
+test("temporary password is shown once with Copy and the private-sharing text", () => {
+  const { html, buttons } = renderAdd({ initialTemporaryPassword: "Temp-pass-123456" });
+  assert.match(html, /Temp-pass-123456/);
+  assert.match(
+    html,
+    /Share this with the person in private\. It is shown only once\. They must change it at first login\./,
+  );
+  assert.ok(buttons.some((button) => button.text === "Copy"));
+});
+
+test("reset password has a confirm step naming the person", () => {
+  const { buttons } = renderReset({ person: officer, currentUserId: "admin1" });
+  assert.ok(buttons.some((button) => button.text === "Reset password"));
+
+  const confirming = renderReset({
+    person: officer,
+    currentUserId: "admin1",
+    initialConfirming: true,
+  });
+  assert.match(confirming.html, /Reset password for Officer One \(officer@example\.test\)\?/);
+  assert.ok(confirming.buttons.some((button) => button.text === "Confirm reset"));
+  assert.ok(confirming.buttons.some((button) => button.text === "Cancel"));
+});
+
+test("no reset button for yourself, admins, or the disabled System account", () => {
+  for (const props of [
+    { person: officer, currentUserId: "u1" },
+    { person: { ...officer, roles: ["admin"] }, currentUserId: "admin1" },
+    {
+      person: { ...officer, full_name: "System", status: "disabled", roles: [] },
+      currentUserId: "admin1",
+    },
+  ]) {
+    const { html } = renderReset(props);
+    assert.equal(html, "");
+  }
+});
+
+test("forced change screen asks for temporary and new password", () => {
+  const { html, buttons } = renderForced({});
+  assert.match(html, /Change your password/);
+  assert.match(html, /Temporary password/);
+  assert.match(html, /New password/);
+  assert.ok(buttons.some((button) => button.text === "Change password"));
+});

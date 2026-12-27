@@ -170,7 +170,14 @@ def test_me_routes_require_authenticated_session_and_csrf() -> None:
     for path, method in expected:
         route = routes[(path.removeprefix("/api/v1"), method)]
         dependencies = {dependency.call for dependency in route.dependant.dependencies}
-        assert auth_api.current_session in dependencies
+        if (path, method) == ("/api/v1/me/password", "POST"):
+            # Only the change-password route may use the session dependency
+            # that tolerates must_change_password; it still requires CSRF
+            # and a valid authenticated session.
+            assert auth_api.current_session_for_password_change in dependencies
+        else:
+            assert auth_api.current_session in dependencies
+            assert auth_api.current_session_for_password_change not in dependencies
         if method == "POST":
             assert auth_api.require_csrf in dependencies
 

@@ -7,7 +7,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.auth import client_ip, current_session, require_csrf
+from app.api.auth import (
+    client_ip,
+    current_session,
+    current_session_for_password_change,
+    require_csrf,
+)
 from app.domains.auth import service
 from app.domains.auth.service import CurrentSession
 
@@ -57,7 +62,7 @@ class OtherSessionsRevokedResponse(BaseModel):
 async def post_change_password(
     body: PasswordChangeBody,
     request: Request,
-    current: Annotated[CurrentSession, Depends(current_session)],
+    current: Annotated[CurrentSession, Depends(current_session_for_password_change)],
 ) -> dict[str, bool]:
     await service.change_password(
         current, body.current_password, body.new_password, client_ip(request)

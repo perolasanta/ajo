@@ -79,11 +79,17 @@ A cooperative with only one active admin cannot use maker-checker role changes: 
 
 ### 2a. Staff display names and actor labels
 
-`users.full_name` is nullable. Existing staff without a name display their email only on Staff, audit, and role-change views where the role already has email access. Staff provisioning remains service/CLI-only; its existing create paths may accept an optional `--full-name`/`full_name`. Admins may edit or clear the name of an existing user from the Staff page; this does not add invitations or account creation to the UI.
+`users.full_name` is nullable. Existing staff without a name display their email only on Staff, audit, and role-change views where the role already has email access. Admins may edit or clear the name of an existing user from the Staff page, and may add staff accounts there (see below); there are no email invitations.
 
 Audit and role-change actor labels for their authorized readers use `Full Name (email)`, falling back to email when a name is absent. Disbursement and payroll actor labels show only the full name; an existing account without a name is `Unnamed user`, and a missing account is `Unknown user`. These responses retain the stored actor IDs and never expose email to roles without existing email access. Audit actor names are joined at read time; hash-chained `audit_logs` rows are never rewritten.
 
 Menu action badges count only entity IDs returned by the shared action eligibility rules in sections their existing roles can open: treasurers see payroll posting, disbursement recording, disputed/paused manual repayments, and withdrawal approvals; admins see payroll sign-off (excluding the poster or legacy importer), disbursement authorization/confirmation, and eligible role approvals; committee users see loan decisions; multi-role users receive the union of their eligible counts, with self-actions excluded.
+
+### Staff accounts and password resets
+
+An admin can add a staff account from the Staff page with a full name and email. The account starts active with **no role**: a role is given only through the role-change proposal flow above, approved by a different admin. The server generates a temporary password and shows it to the admin once; it is never stored in plain text, logged, or put in audit rows or alerts. The admin shares it with the person in private.
+
+At first login with the temporary password the person must choose a new password (12–128 characters, different from the temporary one) before they can reach any other part of the app; after changing it they set up their authenticator as usual. An admin can also reset a staff member's password from the Staff page, which shows a new temporary password once, revokes all of that person's sessions, and forces a change at next login. An admin cannot reset their own password this way (use account settings) or another admin's password. Creating an account and resetting a password are audit-logged with the actor and target, never the password.
 
 ### 2b. Settings approval review
 

@@ -1,4 +1,4 @@
-"""Admin-only staff directory and role-change proposal reads."""
+"""Admin-only staff directory, staff accounts and role-change proposals."""
 
 from __future__ import annotations
 
@@ -6,15 +6,32 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
-from app.api.auth import current_session, require_csrf
-from app.domains.auth import reads
+from app.api.auth import client_ip, current_session, require_csrf
+from app.domains.auth import reads, service
 from app.domains.auth.reads import ProposalStatus
 from app.domains.auth.service import CurrentSession
 
 router = APIRouter(tags=["staff"])
+
+
+class StaffCreateBody(BaseModel):
+    full_name: str = Field(min_length=1, max_length=200)
+    email: str = Field(min_length=3, max_length=320)
+
+
+class StaffCreatedResponse(BaseModel):
+    user_id: str
+    email: str
+    full_name: str
+    temporary_password: str
+
+
+class StaffPasswordResetResponse(BaseModel):
+    user_id: str
+    temporary_password: str
 
 
 class StaffResponse(BaseModel):
@@ -98,3 +115,30 @@ async def list_role_change_proposals(
     return await reads.list_role_change_proposals(
         current, status=status, page=page, page_size=page_size, action=action
     )
+
+
+@router.post(
+    "/staff",
+    response_model=StaffCreatedResponse,
+    status_code=201,
+    dependencies=[Depends(require_csrf)],
+)
+async def create_staff(
+    body: StaffCreateBody,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(current_session)],
+) -> dict[str, object]:
+    return await service.create_staff(current, body.full_name, body.email, client_ip(request))
+
+
+@router.post(
+    "/staff/{user_id}/reset-password",
+    response_model=StaffPasswordResetResponse,
+    dependencies=[Depends(require_csrf)],
+)
+async def reset_staff_password(
+    user_id: uuid.UUID,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(current_session)],
+) -> dict[str, object]:
+    return await service.reset_staff_password(current, user_id, client_ip(request))

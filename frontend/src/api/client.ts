@@ -859,6 +859,27 @@ export async function getStaff(
   return request<StaffPage>(`/staff?${query.toString()}`);
 }
 
+export function createStaff(body: { full_name: string; email: string }): Promise<{
+  user_id: string;
+  email: string;
+  full_name: string;
+  temporary_password: string;
+}> {
+  return request("/staff", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function resetStaffPassword(
+  userId: string,
+): Promise<{ user_id: string; temporary_password: string }> {
+  return request(`/staff/${encodeURIComponent(userId)}/reset-password`, {
+    method: "POST",
+  });
+}
+
 export function updateStaffFullName(
   userId: string,
   fullName: string | null,

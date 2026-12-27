@@ -343,6 +343,26 @@ does not reload `.env`).
    amount), and no ledger entry until a different officer/treasurer
    confirms through the normal confirm path.
 
+
+## 7.2 Staff accounts smoke test
+
+1. Log in as an admin and open **Staff**. Under **Add staff**, enter a full
+   name and email and submit. Copy the temporary password shown once.
+2. In a fresh private window, log in as the new person with the temporary
+   password. Expect the forced **Change your password** screen and no access
+   to other pages until a new password (12–128 characters, different from the
+   temporary one) is set; then set up the authenticator when asked.
+3. The new account has no role, so it cannot open business pages yet. As the
+   first admin, propose a role for them on the Staff page; log in as a
+   different admin and approve the proposal. The person can then sign in with
+   their new password and authenticator.
+4. Reset check: as admin, use **Reset password** on a non-admin staff row and
+   confirm. Copy the new temporary password. The person's old password and
+   existing sessions must stop working, and the temporary password must force
+   a change at next login (authenticator still required if already set up).
+5. There is no reset button for yourself, for admins, or for the disabled
+   System account, and no forgot-password email flow.
+
 ## 8. Updating staging later
 
 Every merge to `main` rebuilds the `staging` images on GitHub. To deploy the latest:

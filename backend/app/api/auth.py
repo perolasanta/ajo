@@ -90,6 +90,16 @@ async def require_csrf(
 
 
 async def current_session(request: Request) -> CurrentSession:
+    current = await service.load_session(
+        request.cookies.get(SESSION_COOKIE), require_authenticated=True
+    )
+    if current.must_change_password:
+        raise Forbidden("Password change required")
+    return current
+
+
+async def current_session_for_password_change(request: Request) -> CurrentSession:
+    """Session for /auth/me, logout and the change-password endpoint only."""
     return await service.load_session(
         request.cookies.get(SESSION_COOKIE), require_authenticated=True
     )
@@ -186,11 +196,17 @@ async def verify_mfa(body: CodeBody, request: Request) -> dict[str, object]:
     )
     if current is None:
         raise Forbidden("Invalid verification code")
-    return {"authenticated": True, "roles": list(current.roles)}
+    return {
+        "authenticated": True,
+        "roles": list(current.roles),
+        "must_change_password": current.must_change_password,
+    }
 
 
 @router.get("/me")
-async def me(current: Annotated[CurrentSession, Depends(current_session)]) -> dict[str, object]:
+async def me(
+    current: Annotated[CurrentSession, Depends(current_session_for_password_change)],
+) -> dict[str, object]:
     async with transaction(current.cooperative_id) as session:
         result = await session.execute(
             text(
@@ -206,12 +222,14 @@ async def me(current: Annotated[CurrentSession, Depends(current_session)]) -> di
         "full_name": row["full_name"],
         "roles": list(current.roles),
         "mfa_enabled": bool(row["mfa_enabled"]),
+        "must_change_password": current.must_change_password,
     }
 
 
 @router.post("/logout", dependencies=[Depends(require_csrf)])
 async def logout(
-    request: Request, current: Annotated[CurrentSession, Depends(current_session)]
+    request: Request,
+    current: Annotated[CurrentSession, Depends(current_session_for_password_change)],
 ) -> Response:
     await service.logout(current, client_ip(request))
     response = JSONResponse({"logged_out": True})

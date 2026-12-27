@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -57,6 +58,7 @@ class CurrentSession:
     email: str
     roles: tuple[str, ...]
     csrf_hash: bytes
+    must_change_password: bool = False
 
 
 async def resolve_tenant_slug(slug: str) -> tuple[uuid.UUID, str] | None:
@@ -265,7 +267,8 @@ async def login(
             text(
                 """
                 SELECT id, email, password_hash, status, mfa_secret_encrypted,
-                       mfa_enabled_at, failed_login_count, locked_until
+                       mfa_enabled_at, failed_login_count, locked_until,
+                       must_change_password
                   FROM users
                  WHERE cooperative_id = :cooperative_id AND lower(email) = :email
                  FOR UPDATE
@@ -349,7 +352,8 @@ async def login(
             {"cooperative_id": cooperative_id, "user_id": user_id},
         )
         roles = [row[0] for row in roles_result]
-        if not roles:
+        must_change = bool(user["must_change_password"])
+        if not roles and not must_change:
             await _audit_auth(
                 session,
                 cooperative_id=cooperative_id,
@@ -369,6 +373,35 @@ async def login(
             {"cooperative_id": cooperative_id, "user_id": user_id},
         )
         await _clear_rate_limit(session, request_key)
+
+        if must_change and user["mfa_enabled_at"] is None:
+            # Temporary password first: no MFA enrollment and no role is
+            # needed to reach the forced change-password screen.
+            cookie, csrf, max_age = await _create_session(
+                session,
+                cooperative_id=cooperative_id,
+                user_id=user_id,
+                slug=normalized_slug,
+                ip=ip,
+                user_agent=user_agent,
+                pending=False,
+                settings=settings,
+            )
+            await _audit_auth(
+                session,
+                cooperative_id=cooperative_id,
+                actor_user_id=user_id,
+                role=_roles_text(roles),
+                action="login_success",
+                ip=ip,
+                summary={"change_required": True},
+            )
+            return LoginResult(
+                {"authenticated": True, "roles": roles, "must_change_password": True},
+                cookie,
+                max_age,
+                csrf,
+            )
 
         if user["mfa_enabled_at"] is None:
             if user["mfa_secret_encrypted"] is None:
@@ -514,7 +547,12 @@ async def login(
             ip=ip,
             summary={"mfa_method": "recovery_code" if recovery_code else "totp"},
         )
-        return LoginResult({"authenticated": True, "roles": roles}, cookie, max_age, csrf)
+        return LoginResult(
+            {"authenticated": True, "roles": roles, "must_change_password": must_change},
+            cookie,
+            max_age,
+            csrf,
+        )
 
 
 def split_session_cookie(value: str | None) -> tuple[str, str] | None:
@@ -542,7 +580,7 @@ async def load_session(cookie_value: str | None, *, require_authenticated: bool)
                 """
                 WITH candidate AS MATERIALIZED (
                     SELECT s.id AS session_id, s.user_id, s.csrf_token_hash,
-                           u.email
+                           u.email, u.must_change_password
                       FROM user_sessions AS s
                       JOIN users AS u ON u.cooperative_id = s.cooperative_id AND u.id = s.user_id
                      WHERE s.cooperative_id = :cooperative_id AND s.token_hash = :token_hash
@@ -559,6 +597,7 @@ async def load_session(cookie_value: str | None, *, require_authenticated: bool)
                     RETURNING s.id
                 )
                 SELECT c.session_id, c.user_id, c.csrf_token_hash, c.email,
+                       c.must_change_password,
                        ARRAY(SELECT role FROM user_roles
                               WHERE cooperative_id = :cooperative_id
                                 AND user_id = c.user_id ORDER BY role) AS roles
@@ -607,6 +646,7 @@ async def load_session(cookie_value: str | None, *, require_authenticated: bool)
             row["email"],
             tuple(row["roles"]),
             bytes(row["csrf_token_hash"]),
+            bool(row["must_change_password"]),
         )
 
 
@@ -631,7 +671,8 @@ async def complete_mfa_enrollment(
                 """
                 SELECT s.id AS session_id, s.user_id, s.mfa_pending,
                        s.authenticated_at, s.expires_at, s.last_seen_at,
-                       u.email, u.mfa_secret_encrypted, u.mfa_enabled_at, u.locked_until
+                       u.email, u.mfa_secret_encrypted, u.mfa_enabled_at, u.locked_until,
+                       u.must_change_password
                   FROM user_sessions AS s
                   JOIN users AS u ON u.cooperative_id = s.cooperative_id AND u.id = s.user_id
                  WHERE s.cooperative_id = :cooperative_id AND s.token_hash = :token_hash
@@ -801,7 +842,8 @@ async def verify_pending_mfa(
                 """
                 SELECT s.id AS session_id, s.user_id, s.csrf_token_hash, s.mfa_pending,
                        s.authenticated_at, s.expires_at, s.last_seen_at,
-                       u.email, u.mfa_secret_encrypted, u.mfa_enabled_at, u.locked_until
+                       u.email, u.mfa_secret_encrypted, u.mfa_enabled_at, u.locked_until,
+                       u.must_change_password
                   FROM user_sessions AS s
                   JOIN users AS u ON u.cooperative_id = s.cooperative_id AND u.id = s.user_id
                  WHERE s.cooperative_id = :cooperative_id AND s.token_hash = :token_hash
@@ -899,6 +941,7 @@ async def verify_pending_mfa(
                 row["email"],
                 tuple(roles),
                 bytes(row["csrf_token_hash"]),
+                bool(row["must_change_password"]),
             )
     return None if failure else current
 
@@ -1043,7 +1086,8 @@ async def change_password(
                 await session.execute(
                     text(
                         "UPDATE users SET password_hash=:password_hash, failed_login_count=0, "
-                        "locked_until=NULL WHERE cooperative_id=:cooperative_id AND id=:user_id"
+                        "locked_until=NULL, must_change_password=false "
+                        "WHERE cooperative_id=:cooperative_id AND id=:user_id"
                     ),
                     {
                         "password_hash": hash_password(new_password),
@@ -1196,6 +1240,161 @@ async def revoke_other_sessions(current: CurrentSession, ip: str | None) -> int:
             summary={"count": revoked},
         )
     return revoked
+
+
+def _temporary_password() -> str:
+    return secrets.token_urlsafe(18)
+
+
+async def _audit_staff_account(
+    session: AsyncSession,
+    *,
+    current: CurrentSession,
+    actor_roles: list[str],
+    action: str,
+    target_user_id: uuid.UUID,
+    ip: str | None,
+) -> None:
+    await append_audit(
+        session,
+        cooperative_id=current.cooperative_id,
+        actor_user_id=current.user_id,
+        role=_roles_text(actor_roles),
+        action=action,
+        entity_type="user",
+        entity_id=str(target_user_id),
+        summary={
+            "actor_user_id": str(current.user_id),
+            "target_user_id": str(target_user_id),
+        },
+        channel="web",
+        ip=ip,
+    )
+
+
+async def create_staff(
+    current: CurrentSession, full_name: str, email: str, ip: str | None
+) -> dict[str, Any]:
+    """Admin creates an active staff account with no role and a one-time
+    temporary password. Roles come only from the proposal flow."""
+    normalized_name = full_name.strip()
+    normalized_email = email.strip().lower()
+    if not normalized_name or len(normalized_name) > 200:
+        raise UnprocessableEntity("Full name is required")
+    if (
+        len(normalized_email) > 320
+        or normalized_email.count("@") != 1
+        or any(ch.isspace() for ch in normalized_email)
+        or not normalized_email.split("@")[0]
+        or "." not in normalized_email.split("@")[1]
+    ):
+        raise UnprocessableEntity("A valid email address is required")
+    temporary = _temporary_password()
+    async with transaction(current.cooperative_id) as session:
+        actor_roles = await _require_current_admin(session, current)
+        existing = await session.execute(
+            text(
+                "SELECT 1 FROM users WHERE cooperative_id = :cooperative_id "
+                "AND lower(email) = :email"
+            ),
+            {"cooperative_id": current.cooperative_id, "email": normalized_email},
+        )
+        if existing.scalar_one_or_none() is not None:
+            raise Conflict("A staff account with this email already exists")
+        user_id = uuid.uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO users (id, cooperative_id, email, password_hash, status, "
+                "full_name, must_change_password) VALUES (:id, :cooperative_id, :email, "
+                ":password_hash, 'active', :full_name, true)"
+            ),
+            {
+                "id": user_id,
+                "cooperative_id": current.cooperative_id,
+                "email": normalized_email,
+                "password_hash": hash_password(temporary),
+                "full_name": normalized_name,
+            },
+        )
+        await _audit_staff_account(
+            session,
+            current=current,
+            actor_roles=actor_roles,
+            action="staff_created",
+            target_user_id=user_id,
+            ip=ip,
+        )
+    return {
+        "user_id": str(user_id),
+        "email": normalized_email,
+        "full_name": normalized_name,
+        "temporary_password": temporary,
+    }
+
+
+async def reset_staff_password(
+    current: CurrentSession, target_user_id: uuid.UUID, ip: str | None
+) -> dict[str, Any]:
+    """Admin resets a non-admin staff password; revokes all their sessions."""
+    if target_user_id == current.user_id:
+        raise Conflict("Use account settings to change your own password")
+    settings = get_settings()
+    request_key = rate_limit_key(
+        settings.secret_key,
+        current.slug,
+        f"staff-reset:{current.user_id}",
+        _client_ip(ip),
+    )
+    temporary = _temporary_password()
+    async with transaction(current.cooperative_id) as session:
+        actor_roles = await _require_current_admin(session, current)
+        if await _is_rate_limited(session, request_key):
+            raise TooManyRequests("Password resets are temporarily rate limited")
+        target = await session.execute(
+            text(
+                "SELECT id, status FROM users WHERE cooperative_id = :cooperative_id "
+                "AND id = :user_id FOR UPDATE"
+            ),
+            {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
+        )
+        row = target.mappings().one_or_none()
+        if row is None:
+            raise NotFound("Staff user not found")
+        if row["status"] != "active":
+            raise Conflict("This account is disabled and cannot be reset")
+        target_roles = await _current_user_roles(session, current.cooperative_id, target_user_id)
+        if "admin" in target_roles:
+            raise Conflict("An admin password cannot be reset by another admin")
+        await session.execute(
+            text(
+                "UPDATE users SET password_hash = :password_hash, "
+                "must_change_password = true, failed_login_count = 0, locked_until = NULL "
+                "WHERE cooperative_id = :cooperative_id AND id = :user_id"
+            ),
+            {
+                "password_hash": hash_password(temporary),
+                "cooperative_id": current.cooperative_id,
+                "user_id": target_user_id,
+            },
+        )
+        await session.execute(
+            text(
+                "UPDATE user_sessions SET revoked_at = now() "
+                "WHERE cooperative_id = :cooperative_id AND user_id = :user_id "
+                "AND revoked_at IS NULL"
+            ),
+            {"cooperative_id": current.cooperative_id, "user_id": target_user_id},
+        )
+        await _record_failed_attempt(session, request_key, settings)
+        await _audit_staff_account(
+            session,
+            current=current,
+            actor_roles=actor_roles,
+            action="staff_password_reset",
+            target_user_id=target_user_id,
+            ip=ip,
+        )
+    return {"user_id": str(target_user_id), "temporary_password": temporary}
 
 
 async def _lock_cooperative_role_changes(session: AsyncSession, cooperative_id: uuid.UUID) -> None:

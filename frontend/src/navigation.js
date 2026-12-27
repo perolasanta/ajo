@@ -177,7 +177,7 @@ const routePatterns = [
 export function getRouteDecision(roles, pathname) {
   const path = pathname.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
   if (path === "/") return { allowed: false, redirectTo: DEFAULT_LANDING_PATH };
-  if (path === "/account") return { allowed: true };
+  if (path === "/account" || path === "/change-password") return { allowed: true };
   if (path === "/notifications") return { allowed: false, redirectTo: "/account" };
 
   const route =
