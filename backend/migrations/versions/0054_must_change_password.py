@@ -18,9 +18,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute(
-        "ALTER TABLE users ADD COLUMN must_change_password boolean NOT NULL DEFAULT false"
-    )
+    op.execute("ALTER TABLE users ADD COLUMN must_change_password boolean NOT NULL DEFAULT false")
 
 
 def downgrade() -> None:
