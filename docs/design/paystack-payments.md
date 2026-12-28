@@ -84,6 +84,19 @@ treasurer exists); member link-code creation also returns a
 `https://t.me/<bot>?start=<CODE>` deep link with Copy when
 `TELEGRAM_BOT_USERNAME` is configured, and omits it when not.
 
+Implemented: unit 3e-3 (member starts payment from Telegram) is done — a
+linked member sends `/pay`, picks an existing purpose (loan repayment uses
+their single disbursed/repaying loan), enters a naira amount (integer kobo,
+no floats; ₦100 minimum, ₦5,000,000 maximum constant, at most 3 open and 10
+requests per member per day), and confirms; draft state lives in
+`member_telegram_pay_drafts` (migration `0055`, 10-minute expiry, replayed
+Telegram update ids are no-ops). The request is created through the same
+collection service with `created_by` NULL (no staff creator), so every
+officer/treasurer is alerted and may confirm; the bot replies with the pay
+details directly and no outbox pay-details message is queued. Unlinked
+chats and members without an email on file are refused before any provider
+call; provider errors show a short safe message.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,
