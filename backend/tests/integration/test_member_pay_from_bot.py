@@ -350,7 +350,14 @@ async def test_provider_error_safe_message(db, api, test_database) -> None:
     assert status == "failed"
 
 
-async def test_webhook_payment_actionable_for_all_staff(db, api, test_database) -> None:
+async def test_webhook_payment_actionable_for_all_staff(
+    db, api, test_database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Staff alerts are only queued on an enabled channel: with email off and
+    # no staff Telegram links, eligibility is right but no rows are written.
+    # Enable email like the other webhook alert tests so recipients exist.
+    monkeypatch.setenv("EMAIL_ENABLED", "true")
+    get_settings.cache_clear()
     client, selected = api
     cooperative_id, users, member_id = await _seed(db, test_database)
     chat_id = f"actionable-{cooperative_id.hex[:8]}"
