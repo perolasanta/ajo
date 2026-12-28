@@ -23,8 +23,11 @@ export function PaymentDecisionActions({
   userId: string;
   roles: string[];
 }) {
-  const canDecide = roles.includes("officer") || roles.includes("treasurer");
-  const isRecorder = payment.recorded_by === userId;
+  // The backend projects the shared eligibility function into these flags;
+  // the UI must not re-derive maker-checker from channel, role or recorder.
+  void roles;
+  void userId;
+  const canDecide = payment.can_confirm && payment.can_reject;
   const [action, setAction] = useState<ActionKind | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -33,7 +36,7 @@ export function PaymentDecisionActions({
   const attemptKeys = useRef(createAttemptKeyState());
   const queryClient = useQueryClient();
 
-  if (!canDecide || payment.channel !== "bank_transfer" || payment.status !== "pending") {
+  if (payment.status !== "pending" || (!canDecide && !payment.cannot_decide_reason)) {
     return null;
   }
 
@@ -46,7 +49,7 @@ export function PaymentDecisionActions({
   const submit = async () => {
     if (!action || busy || actionLock.current) return;
     if (action === "reject" && !reason.trim()) {
-      setError("Enter a reason for rejecting this transfer.");
+      setError("Enter a reason for rejecting this payment.");
       return;
     }
     actionLock.current = true;
@@ -77,81 +80,89 @@ export function PaymentDecisionActions({
     }
   };
 
-  if (isRecorder) {
+  if (!canDecide) {
     return (
       <div className="space-y-1">
         <Button type="button" variant="secondary" disabled>
           Confirm
         </Button>
-        <p className="max-w-48 text-xs text-muted">
-          You recorded this; another person must confirm.
-        </p>
+        <p className="max-w-48 text-xs text-muted">{payment.cannot_decide_reason}</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" size="sm" onClick={() => openAction("confirm")}>
-        Confirm
-      </Button>
-      <Button type="button" size="sm" variant="secondary" onClick={() => openAction("reject")}>
-        Reject
-      </Button>
-      <Dialog.Root
-        open={action !== null}
-        onOpenChange={(open) => {
-          if (!busy && !open) {
-            setAction(null);
-            setError("");
-          }
-        }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0E2F2B]/55" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[51] w-[min(92vw,480px)] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border bg-surface p-5 shadow-xl">
-            <Dialog.Title className="font-serif text-xl font-semibold">
-              {action === "reject" ? "Reject bank transfer" : "Confirm bank transfer"}
-            </Dialog.Title>
-            <Dialog.Description className="mt-3 text-sm text-muted">
-              {action === "reject"
-                ? `Reject this transfer recorded by ${payment.recorded_by_name}? Your reason will be shown to the recorder.`
-                : `Confirm this transfer recorded by ${payment.recorded_by_name}?`}
-            </Dialog.Description>
-            {action === "reject" && (
-              <label className="mt-4 block text-sm font-medium">
-                Reason
-                <textarea
-                  className="mt-1 min-h-24 w-full rounded-card border border-border bg-surface px-3 py-2"
-                  value={reason}
-                  maxLength={500}
-                  required
-                  onChange={(event) => {
-                    setReason(event.target.value);
-                    completeAttempt(attemptKeys.current, `${payment.id}:reject`);
-                    setError("");
-                  }}
-                />
-              </label>
-            )}
-            {error && (
-              <p className="mt-3 text-sm text-danger" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              <Dialog.Close asChild>
-                <Button type="button" variant="secondary" disabled={busy}>
-                  Cancel
+    <div className="space-y-2">
+      {payment.mismatch_reason && (
+        <p
+          className="max-w-64 rounded-control bg-warning-soft p-2 text-xs text-warning"
+          role="alert"
+        >
+          Amount mismatch: {payment.mismatch_reason}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={() => openAction("confirm")}>
+          Confirm
+        </Button>
+        <Button type="button" size="sm" variant="secondary" onClick={() => openAction("reject")}>
+          Reject
+        </Button>
+        <Dialog.Root
+          open={action !== null}
+          onOpenChange={(open) => {
+            if (!busy && !open) {
+              setAction(null);
+              setError("");
+            }
+          }}
+        >
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0E2F2B]/55" />
+            <Dialog.Content className="fixed left-1/2 top-1/2 z-[51] w-[min(92vw,480px)] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border bg-surface p-5 shadow-xl">
+              <Dialog.Title className="font-serif text-xl font-semibold">
+                {action === "reject" ? "Reject payment" : "Confirm payment"}
+              </Dialog.Title>
+              <Dialog.Description className="mt-3 text-sm text-muted">
+                {action === "reject"
+                  ? `Reject this payment recorded by ${payment.recorded_by_name}? Your reason will be shown to the recorder.`
+                  : `Confirm this payment recorded by ${payment.recorded_by_name}?`}
+              </Dialog.Description>
+              {action === "reject" && (
+                <label className="mt-4 block text-sm font-medium">
+                  Reason
+                  <textarea
+                    className="mt-1 min-h-24 w-full rounded-card border border-border bg-surface px-3 py-2"
+                    value={reason}
+                    maxLength={500}
+                    required
+                    onChange={(event) => {
+                      setReason(event.target.value);
+                      completeAttempt(attemptKeys.current, `${payment.id}:reject`);
+                      setError("");
+                    }}
+                  />
+                </label>
+              )}
+              {error && (
+                <p className="mt-3 text-sm text-danger" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="mt-5 flex justify-end gap-2">
+                <Dialog.Close asChild>
+                  <Button type="button" variant="secondary" disabled={busy}>
+                    Cancel
+                  </Button>
+                </Dialog.Close>
+                <Button type="button" loading={busy} disabled={busy} onClick={() => void submit()}>
+                  {action === "reject" ? "Confirm rejection" : "Confirm payment"}
                 </Button>
-              </Dialog.Close>
-              <Button type="button" loading={busy} disabled={busy} onClick={() => void submit()}>
-                {action === "reject" ? "Confirm rejection" : "Confirm transfer"}
-              </Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
     </div>
   );
 }

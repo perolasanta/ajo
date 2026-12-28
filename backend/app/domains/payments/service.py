@@ -86,6 +86,38 @@ def _role(current: CurrentSession, allowed: set[str]) -> str:
     return role
 
 
+def _decision_flags(
+    current: CurrentSession,
+    *,
+    excluded_user_ids: Any,
+    recorded_by: uuid.UUID,
+) -> dict[str, Any]:
+    """Project the shared payment-confirmation eligibility for the current user.
+
+    The candidate query (eligibility.PAYMENT_CONFIRMATION) already excludes
+    the recorder and the creator of a linked staff collection request; a
+    member-started request has no creator, so nobody is excluded for it.
+    The UI renders Confirm/Reject from these flags only.
+    """
+    excluded = set(excluded_user_ids or ())
+    can_decide = current.user_id in eligibility.eligible_recipients_for_action(
+        eligibility.PAYMENT_CONFIRMATION,
+        excluded_user_ids=excluded,
+        roles_by_user={current.user_id: set(current.roles)},
+    )
+    reason: str | None = None
+    if not can_decide and current.user_id in excluded:
+        if current.user_id == recorded_by:
+            reason = "You recorded this; another person must confirm."
+        else:
+            reason = "You created the request for this payment; another person must confirm."
+    return {
+        "can_confirm": can_decide,
+        "can_reject": can_decide,
+        "cannot_decide_reason": reason,
+    }
+
+
 def _payment_dict(row: Any) -> dict[str, Any]:
     fields = (
         "id",
@@ -770,6 +802,43 @@ async def get_payment(current: CurrentSession, payment_id: uuid.UUID) -> dict[st
             user_exists=bool(row["recorder_exists"]),
             include_email=False,
         )
+        candidates = await eligibility.get_action_candidates(
+            session,
+            current.cooperative_id,
+            eligibility.PAYMENT_CONFIRMATION,
+            entity_id=payment_id,
+        )
+        if candidates:
+            payment.update(
+                _decision_flags(
+                    current,
+                    excluded_user_ids=candidates[0]["excluded_user_ids"],
+                    recorded_by=row["recorded_by"],
+                )
+            )
+            availability = await eligibility.candidate_rows_have_eligible_recipients(
+                session,
+                current.cooperative_id,
+                [
+                    {
+                        "event_type": eligibility.PAYMENT_CONFIRMATION,
+                        "entity_id": payment_id,
+                        "excluded_user_ids": candidates[0]["excluded_user_ids"],
+                    }
+                ],
+            )
+            payment["no_eligible_confirmer"] = not availability.get(
+                (eligibility.PAYMENT_CONFIRMATION, payment_id), False
+            )
+        else:
+            payment.update(
+                {
+                    "can_confirm": False,
+                    "can_reject": False,
+                    "cannot_decide_reason": None,
+                    "no_eligible_confirmer": False,
+                }
+            )
         return payment
 
 
@@ -877,6 +946,19 @@ async def list_payments(
                     and not recipient_availability.get(
                         (row["action_event_type"], row["action_entity_id"]), False
                     )
+                ),
+                **(
+                    _decision_flags(
+                        current,
+                        excluded_user_ids=row["action_excluded_user_ids"],
+                        recorded_by=row["recorded_by"],
+                    )
+                    if row["action_event_type"] == eligibility.PAYMENT_CONFIRMATION
+                    else {
+                        "can_confirm": False,
+                        "can_reject": False,
+                        "cannot_decide_reason": None,
+                    }
                 ),
             }
         )

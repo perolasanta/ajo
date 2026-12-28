@@ -692,3 +692,89 @@ async def test_payment_without_request_is_unchanged(db, api, test_database) -> N
     )
     assert confirmed.status_code == 200, confirmed.text
     assert confirmed.json()["status"] == "confirmed"
+
+
+async def _payment_detail(client, selected, cooperative_id, users, role, payment_id):
+    selected["current"] = _session(cooperative_id, users[role], role)
+    response = await client.get(f"/api/v1/payments/{payment_id}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_staff_created_webhook_detail_flags_and_balanced_confirm(
+    db, api, test_database
+) -> None:
+    client, selected = api
+    cooperative_id, users, _member_id, payment_id = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_confirmfix_staff"
+    )
+
+    creator = await _payment_detail(client, selected, cooperative_id, users, "officer", payment_id)
+    assert creator["can_confirm"] is False
+    assert creator["can_reject"] is False
+    assert "created the request" in creator["cannot_decide_reason"]
+
+    treasurer = await _payment_detail(
+        client, selected, cooperative_id, users, "treasurer", payment_id
+    )
+    assert treasurer["can_confirm"] is True
+    assert treasurer["can_reject"] is True
+    assert treasurer["cannot_decide_reason"] is None
+
+    selected["current"] = _session(cooperative_id, users["treasurer"], "treasurer")
+    listing = await client.get("/api/v1/payments?status=pending")
+    item = next(i for i in listing.json()["items"] if i["id"] == str(payment_id))
+    assert item["can_confirm"] is True
+    assert item["can_reject"] is True
+
+    confirmed = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "confirmfix-staff"
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert await _count(db, cooperative_id, "journal_entries") == 1
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    totals = await db.fetchrow(
+        "SELECT sum(debit_kobo) AS debit, sum(credit_kobo) AS credit "
+        "FROM journal_lines WHERE cooperative_id=$1",
+        cooperative_id,
+    )
+    assert totals["debit"] == totals["credit"] == 500_000
+
+
+async def test_staff_created_webhook_reject_posts_nothing(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, _member_id, payment_id = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_confirmfix_reject"
+    )
+    selected["current"] = _session(cooperative_id, users["treasurer"], "treasurer")
+    rejected = await client.post(
+        f"/api/v1/payments/{payment_id}/reject",
+        json={"reason": "Amount does not match the cooperative record"},
+        headers={"Idempotency-Key": "confirmfix-reject"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+    assert await _count(db, cooperative_id, "journal_entries") == 0
+
+
+async def test_mismatch_webhook_detail_shows_flags_and_reason(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    code = "ACCT_confirmfix_mismatch"
+    await _set_subaccount(client, selected, cooperative_id, users, code=code)
+    created = await _create(client, selected, cooperative_id, users, member_id)
+    assert created.status_code == 200, created.text
+    response = await _post_webhook(_webhook_body(created.json()["reference"], 450_000, code=code))
+    assert response.status_code == 200, response.text
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    payment_id = await db.fetchval(
+        "SELECT id FROM payments WHERE cooperative_id=$1", cooperative_id
+    )
+    assert payment_id is not None
+
+    detail = await _payment_detail(client, selected, cooperative_id, users, "treasurer", payment_id)
+    assert detail["status"] == "pending"
+    assert detail["can_confirm"] is True
+    assert detail["can_reject"] is True
+    assert detail["mismatch_reason"]
+    assert "450000" in detail["mismatch_reason"]

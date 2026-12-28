@@ -448,3 +448,105 @@ async def test_cooperative_isolation(db, api, test_database) -> None:
         "SELECT member_id FROM payment_collection_requests WHERE cooperative_id=$1", coop_a
     )
     assert row["member_id"] == member_a
+
+
+async def _member_started_payment(client, selected, db, test_database, *, start_id):
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    chat_id = f"confirmfix-{cooperative_id.hex[:8]}"
+    code = await _setup_bot_member(client, selected, db, cooperative_id, users, member_id, chat_id)
+    await _flow(client, chat_id, amount="500", start_id=start_id)
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    reference = await db.fetchval(
+        "SELECT reference FROM payment_collection_requests WHERE cooperative_id=$1",
+        cooperative_id,
+    )
+    raw_body = json.dumps(
+        {
+            "event": "charge.success",
+            "data": {
+                "reference": reference,
+                "status": "success",
+                "amount": 50_000,
+                "fees": 500,
+                "channel": "bank_transfer",
+                "paid_at": "2026-12-28T10:00:00.000Z",
+                "subaccount": {"subaccount_code": code},
+            },
+        },
+        separators=(",", ":"),
+    ).encode()
+    signature = hmac.new(PAYSTACK_SECRET.encode(), raw_body, hashlib.sha512).hexdigest()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()), base_url="https://test.local"
+    ) as webhook_client:
+        response = await webhook_client.post(
+            "/webhooks/paystack",
+            content=raw_body,
+            headers={"Content-Type": "application/json", "x-paystack-signature": signature},
+        )
+    assert response.status_code == 200, response.text
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    payment_id = await db.fetchval(
+        "SELECT id FROM payments WHERE cooperative_id=$1", cooperative_id
+    )
+    assert payment_id is not None
+    return cooperative_id, users, payment_id
+
+
+async def test_member_started_detail_flags_confirm_balanced(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, payment_id = await _member_started_payment(
+        client, selected, db, test_database, start_id=2100
+    )
+
+    for role in ("officer", "treasurer"):
+        selected["current"] = _session(cooperative_id, users[role], role)
+        detail = await client.get(f"/api/v1/payments/{payment_id}")
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["can_confirm"] is True
+        assert detail.json()["can_reject"] is True
+        assert detail.json()["cannot_decide_reason"] is None
+        listing = await client.get("/api/v1/payments?status=pending")
+        item = next(i for i in listing.json()["items"] if i["id"] == str(payment_id))
+        assert item["can_confirm"] is True
+        assert item["can_reject"] is True
+
+    selected["current"] = _session(cooperative_id, uuid.uuid4(), "member")
+    refused = await client.post(
+        f"/api/v1/payments/{payment_id}/confirm",
+        json={},
+        headers={"Idempotency-Key": "confirmfix-member"},
+    )
+    assert refused.status_code == 403, refused.text
+
+    selected["current"] = _session(cooperative_id, users["officer"], "officer")
+    confirmed = await client.post(
+        f"/api/v1/payments/{payment_id}/confirm",
+        json={},
+        headers={"Idempotency-Key": "confirmfix-officer"},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert await _count(db, cooperative_id, "journal_entries") == 1
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    totals = await db.fetchrow(
+        "SELECT sum(debit_kobo) AS debit, sum(credit_kobo) AS credit "
+        "FROM journal_lines WHERE cooperative_id=$1",
+        cooperative_id,
+    )
+    assert totals["debit"] == totals["credit"] == 50_000
+
+
+async def test_member_started_reject_posts_nothing(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, payment_id = await _member_started_payment(
+        client, selected, db, test_database, start_id=2200
+    )
+    selected["current"] = _session(cooperative_id, users["treasurer"], "treasurer")
+    rejected = await client.post(
+        f"/api/v1/payments/{payment_id}/reject",
+        json={"reason": "Duplicate transfer"},
+        headers={"Idempotency-Key": "confirmfix-reject"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+    assert await _count(db, cooperative_id, "journal_entries") == 0
