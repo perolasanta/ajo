@@ -18,7 +18,7 @@ await esbuild.build({
       import React from "react";
       import { renderToStaticMarkup } from "react-dom/server";
       import { MemoryRouter } from "react-router-dom";
-      import { AddStaffBox, StaffDeactivate, StaffResetPassword } from "./pages/StaffPage.tsx";
+      import StaffPage, { AddStaffBox, StaffDeactivate, StaffResetPassword } from "./pages/StaffPage.tsx";
       import { ForcedChangePasswordScreen } from "./pages/ChangePasswordPage.tsx";
       function render(element) {
         globalThis.__UI_STATE__ = { data: {} };
@@ -35,6 +35,13 @@ await esbuild.build({
       }
       export function renderDeactivate(props) {
         return render(React.createElement(StaffDeactivate, props));
+      }
+      export function renderStaffPage(state) {
+        globalThis.__UI_STATE__ = state;
+        globalThis.__UI_STATE_BUTTONS__ = [];
+        const html = renderToStaticMarkup(
+          React.createElement(MemoryRouter, null, React.createElement(StaffPage)));
+        return { html, buttons: globalThis.__UI_STATE_BUTTONS__ };
       }
       export function renderForced(props) {
         return render(React.createElement(ForcedChangePasswordScreen, props));
@@ -63,7 +70,7 @@ await esbuild.build({
   ],
   logLevel: "error",
 });
-const { renderAdd, renderReset, renderForced, renderDeactivate } = require(outfile);
+const { renderAdd, renderReset, renderForced, renderDeactivate, renderStaffPage } = require(outfile);
 
 const officer = {
   user_id: "u1",
@@ -226,4 +233,33 @@ test("server refusal reason is shown plainly", () => {
   });
   assert.match(html, /role="alert"/);
   assert.match(html, /This account is already disabled/);
+});
+
+test("staff page renders each row action once per layout", () => {
+  const disabled = {
+    ...officer,
+    user_id: "u2",
+    email: "treasurer@example.test",
+    full_name: "Treasurer Two",
+    status: "disabled",
+    roles: ["treasurer"],
+  };
+  const { html } = renderStaffPage({
+    data: {
+      session: { user_id: "admin1", roles: ["admin"] },
+      staff: { items: [officer, disabled], total: 2, page: 1, page_size: 25 },
+      "notification-summary": { role_changes: { awaiting_approval: 0 } },
+      "role-change-proposals": { items: [], total: 0, page: 1, page_size: 25 },
+    },
+  });
+  const mobileStart = html.indexOf("md:hidden");
+  assert.ok(mobileStart > 0);
+  const layouts = [html.slice(0, mobileStart), html.slice(mobileStart)];
+  const count = (text, label) => text.split(`>${label}<`).length - 1;
+  for (const layout of layouts) {
+    assert.equal(count(layout, "Deactivate"), 1);
+    assert.equal(count(layout, "Reactivate"), 1);
+    assert.equal(count(layout, "Reset password"), 1);
+    assert.equal(count(layout, "Edit name"), 2);
+  }
 });
