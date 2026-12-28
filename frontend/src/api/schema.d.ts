@@ -332,10 +332,14 @@ export type PaymentListItem = {
   recorded_by: string;
   recorded_by_name: string;
   rejected_reason: string | null;
+  mismatch_reason: string | null;
   recorded_at: string;
   received_on: string;
   receipt_no: number | null;
   no_eligible_confirmer: boolean;
+  can_confirm: boolean;
+  can_reject: boolean;
+  cannot_decide_reason: string | null;
 };
 export type PaymentRecordBody = {
   member_id: string;
@@ -379,7 +383,12 @@ export type PaymentDetail = {
   confirmed_by: string | null;
   confirmed_at: string | null;
   rejected_reason: string | null;
+  mismatch_reason: string | null;
   receipt_no: number | null;
+  no_eligible_confirmer: boolean;
+  can_confirm: boolean;
+  can_reject: boolean;
+  cannot_decide_reason: string | null;
 };
 export type CashReceipt = {
   id: string;

@@ -99,7 +99,10 @@ test("eligible staff see Confirm and Reject on paystack and virtual_account paym
       ["Confirm", "Reject"],
       channel,
     );
-    assert.ok(buttons.every((button) => !button.disabled), channel);
+    assert.ok(
+      buttons.every((button) => !button.disabled),
+      channel,
+    );
   }
 });
 

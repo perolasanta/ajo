@@ -69,7 +69,11 @@ export default function PaymentReceiptPage() {
     recorded_at: record.recorded_at,
     received_on: record.received_on,
     receipt_no: record.receipt_no,
-    no_eligible_confirmer: false,
+    mismatch_reason: record.mismatch_reason,
+    no_eligible_confirmer: record.no_eligible_confirmer,
+    can_confirm: record.can_confirm,
+    can_reject: record.can_reject,
+    cannot_decide_reason: record.cannot_decide_reason,
   };
 
   return (
@@ -90,26 +94,25 @@ export default function PaymentReceiptPage() {
           </Button>
         )}
       </div>
-      {record.status === "pending" && record.channel === "bank_transfer" && session.data && (
-        <section className="mb-5 rounded-card border border-border bg-surface p-4">
-          <h2 className="font-semibold">Transfer awaiting confirmation</h2>
-          <p className="mt-1 text-sm text-muted">
-            Only a different officer or treasurer may confirm or reject this transfer.
-          </p>
-          <div className="mt-3">
-            <PaymentDecisionActions
-              payment={paymentRow}
-              userId={session.data.user_id}
-              roles={session.data.roles}
-            />
-          </div>
-        </section>
-      )}
+      {record.status === "pending" &&
+        (record.can_confirm || record.cannot_decide_reason) &&
+        session.data && (
+          <section className="mb-5 rounded-card border border-border bg-surface p-4">
+            <h2 className="font-semibold">Payment awaiting confirmation</h2>
+            <p className="mt-1 text-sm text-muted">
+              Only a different officer or treasurer may confirm or reject this payment.
+            </p>
+            <div className="mt-3">
+              <PaymentDecisionActions
+                payment={paymentRow}
+                userId={session.data.user_id}
+                roles={session.data.roles}
+              />
+            </div>
+          </section>
+        )}
       {record.status === "rejected" && session.data.user_id === record.recorded_by && (
-        <p
-          className="mb-4 rounded-control bg-warning-soft p-3 text-sm text-warning"
-          role="status"
-        >
+        <p className="mb-4 rounded-control bg-warning-soft p-3 text-sm text-warning" role="status">
           Transfer rejected: {record.rejected_reason || "No reason was provided."}
         </p>
       )}
