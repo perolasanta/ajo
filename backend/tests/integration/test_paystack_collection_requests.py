@@ -709,9 +709,7 @@ async def test_staff_created_webhook_detail_flags_and_balanced_confirm(
         client, selected, db, test_database, code="ACCT_confirmfix_staff"
     )
 
-    creator = await _payment_detail(
-        client, selected, cooperative_id, users, "officer", payment_id
-    )
+    creator = await _payment_detail(client, selected, cooperative_id, users, "officer", payment_id)
     assert creator["can_confirm"] is False
     assert creator["can_reject"] is False
     assert "created the request" in creator["cannot_decide_reason"]
@@ -766,9 +764,7 @@ async def test_mismatch_webhook_detail_shows_flags_and_reason(db, api, test_data
     await _set_subaccount(client, selected, cooperative_id, users, code=code)
     created = await _create(client, selected, cooperative_id, users, member_id)
     assert created.status_code == 200, created.text
-    response = await _post_webhook(
-        _webhook_body(created.json()["reference"], 450_000, code=code)
-    )
+    response = await _post_webhook(_webhook_body(created.json()["reference"], 450_000, code=code))
     assert response.status_code == 200, response.text
     await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
     payment_id = await db.fetchval(
@@ -776,9 +772,7 @@ async def test_mismatch_webhook_detail_shows_flags_and_reason(db, api, test_data
     )
     assert payment_id is not None
 
-    detail = await _payment_detail(
-        client, selected, cooperative_id, users, "treasurer", payment_id
-    )
+    detail = await _payment_detail(client, selected, cooperative_id, users, "treasurer", payment_id)
     assert detail["status"] == "pending"
     assert detail["can_confirm"] is True
     assert detail["can_reject"] is True
