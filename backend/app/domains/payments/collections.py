@@ -184,6 +184,69 @@ async def create_collection_request(
     ip: str | None = None,
 ) -> dict[str, Any]:
     role = _role(current, _WRITE_ROLES)
+    return await _create_collection_request(
+        current.cooperative_id,
+        actor_user_id=current.user_id,
+        role=role,
+        audit_channel="api",
+        notify_member=True,
+        provider=provider,
+        member_id=member_id,
+        purpose=purpose,
+        amount_kobo=amount_kobo,
+        loan_id=loan_id,
+        idempotency_key=idempotency_key,
+        ip=ip,
+    )
+
+
+async def create_member_collection_request(
+    cooperative_id: uuid.UUID,
+    *,
+    provider: CollectionProvider,
+    member_id: uuid.UUID,
+    purpose: str,
+    amount_kobo: int,
+    loan_id: uuid.UUID | None = None,
+    idempotency_key: str,
+) -> dict[str, Any]:
+    """Member-started request (unit 3e-3): no staff creator.
+
+    ``created_by`` stays NULL, so the shared eligibility function excludes
+    nobody and every officer/treasurer can confirm. The bot replies with the
+    pay details itself, so no outbox pay-details message is queued.
+    """
+    return await _create_collection_request(
+        cooperative_id,
+        actor_user_id=None,
+        role=None,
+        audit_channel="telegram",
+        notify_member=False,
+        provider=provider,
+        member_id=member_id,
+        purpose=purpose,
+        amount_kobo=amount_kobo,
+        loan_id=loan_id,
+        idempotency_key=idempotency_key,
+        ip=None,
+    )
+
+
+async def _create_collection_request(
+    cid: uuid.UUID,
+    *,
+    actor_user_id: uuid.UUID | None,
+    role: str | None,
+    audit_channel: str,
+    notify_member: bool,
+    provider: CollectionProvider,
+    member_id: uuid.UUID,
+    purpose: str,
+    amount_kobo: int,
+    loan_id: uuid.UUID | None = None,
+    idempotency_key: str,
+    ip: str | None = None,
+) -> dict[str, Any]:
     if purpose not in _PURPOSES:
         raise UnprocessableEntity("Payment purpose is invalid")
     if amount_kobo <= 0:
@@ -194,7 +257,6 @@ async def create_collection_request(
         )
     if not idempotency_key.strip():
         raise UnprocessableEntity("Idempotency key is required")
-    cid = current.cooperative_id
     payload = {
         "operation": "collection_request_create",
         "member_id": str(member_id),
@@ -288,7 +350,7 @@ async def create_collection_request(
                     "amount": amount_kobo,
                     "reference": reference,
                     "expires": expires_at,
-                    "actor": current.user_id,
+                    "actor": actor_user_id,
                     "key": idempotency_key,
                     "hash": request_hash,
                 },
@@ -328,13 +390,13 @@ async def create_collection_request(
             await append_audit(
                 session,
                 cooperative_id=cid,
-                actor_user_id=current.user_id,
+                actor_user_id=actor_user_id,
                 role=role,
                 action="payment_collection_request_failed",
                 entity_type="payment_collection_request",
                 entity_id=str(request_id),
                 summary={"purpose": purpose, "amount_kobo": amount_kobo},
-                channel="api",
+                channel=audit_channel,
                 ip=ip,
             )
         if isinstance(exc, ProviderDownError):
@@ -367,25 +429,26 @@ async def create_collection_request(
         effective_expiry = expires_at
         if channel.expires_at is not None and channel.expires_at < effective_expiry:
             effective_expiry = channel.expires_at
-        await enqueue_collection_pay_details(
-            session,
-            cooperative_id=cid,
-            member_id=member_id,
-            request_id=request_id,
-            payload={
-                "request_id": str(request_id),
-                "purpose": purpose,
-                "amount_kobo": amount_kobo,
-                "bank_name": channel.bank_name,
-                "account_number": channel.account_number,
-                "account_name": channel.account_name,
-                "expires_at": effective_expiry.astimezone(UTC).isoformat(),
-            },
-        )
+        if notify_member:
+            await enqueue_collection_pay_details(
+                session,
+                cooperative_id=cid,
+                member_id=member_id,
+                request_id=request_id,
+                payload={
+                    "request_id": str(request_id),
+                    "purpose": purpose,
+                    "amount_kobo": amount_kobo,
+                    "bank_name": channel.bank_name,
+                    "account_number": channel.account_number,
+                    "account_name": channel.account_name,
+                    "expires_at": effective_expiry.astimezone(UTC).isoformat(),
+                },
+            )
         await append_audit(
             session,
             cooperative_id=cid,
-            actor_user_id=current.user_id,
+            actor_user_id=actor_user_id,
             role=role,
             action="payment_collection_request_created",
             entity_type="payment_collection_request",
@@ -396,7 +459,7 @@ async def create_collection_request(
                 "member_id": str(member_id),
                 "channel": "bank_transfer",
             },
-            channel="api",
+            channel=audit_channel,
             ip=ip,
         )
         row = await _fetch(session, cid, request_id)
