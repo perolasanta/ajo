@@ -19,7 +19,10 @@ from app.domains.auth.display_names import staff_actor_display_name
 from app.domains.auth.service import CurrentSession
 from app.domains.members.service import record_contribution
 from app.domains.notifications import eligibility
-from app.domains.notifications.outbox import enqueue_action_notifications_safely
+from app.domains.notifications.outbox import (
+    enqueue_action_notifications_safely,
+    enqueue_member_payment_outcome,
+)
 from app.domains.payments.cash_rules import (
     CASH_BANKING_POLICY_LATERAL_SQL,
     CASH_OVERDUE_PREDICATE_SQL,
@@ -495,6 +498,17 @@ async def record_provider_pending_payment(
     await enqueue_action_notifications_safely(
         session, cooperative_id, eligibility.PAYMENT_CONFIRMATION, payment_id
     )
+    if mismatch_reason is not None:
+        # Over/underpayment stays pending for review; tell the member we
+        # received it, without the expected amount or mismatch reason.
+        await enqueue_member_payment_outcome(
+            session,
+            cooperative_id=cooperative_id,
+            member_id=member_id,
+            payment_id=payment_id,
+            outcome="held",
+            amount_kobo=amount_kobo,
+        )
     return payment_id
 
 
@@ -696,6 +710,18 @@ async def _decide_payment(
                     "actor": current.user_id,
                     "reason": normalized_reason,
                 },
+            )
+        if payment["channel"] in {"paystack", "virtual_account"}:
+            # Tell the member what happened, in the same transaction as the
+            # decision. Other channels keep their existing behaviour.
+            await enqueue_member_payment_outcome(
+                session,
+                cooperative_id=cid,
+                member_id=payment["member_id"],
+                payment_id=payment_id,
+                outcome="confirmed" if action == "confirm" else "rejected",
+                amount_kobo=int(payment["amount_kobo"]) if action == "confirm" else None,
+                purpose=str(payment["purpose"]) if action == "confirm" else None,
             )
         result = {
             "id": str(payment_id),

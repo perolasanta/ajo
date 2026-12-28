@@ -19,7 +19,14 @@ from sqlalchemy import text
 from app.core.config import Settings, get_settings
 from app.core.db import connection, transaction
 from app.domains.notifications.eligibility import ACTION_SPECS
-from app.domains.notifications.outbox import COLLECTION_PAY_DETAILS, decrypt_payload
+from app.domains.notifications.outbox import (
+    COLLECTION_PAY_DETAILS,
+    MEMBER_PAYMENT_CONFIRMED,
+    MEMBER_PAYMENT_HELD,
+    MEMBER_PAYMENT_REJECTED,
+    MEMBER_TELEGRAM_KINDS,
+    decrypt_payload,
+)
 from app.worker.email_sender import PermanentEmailDeliveryError, build_action_email
 from app.worker.smtp_email_sender import RetryableEmailDeliveryError
 from app.worker.telegram_sender import TelegramRateLimited, TelegramRejected
@@ -294,6 +301,26 @@ def _collection_pay_details_message(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _member_payment_message(kind: str, payload: dict[str, Any]) -> str:
+    if kind == MEMBER_PAYMENT_REJECTED:
+        return "Your payment was not accepted. Please contact your cooperative officer."
+    amount_kobo = payload.get("amount_kobo")
+    if not isinstance(amount_kobo, int) or isinstance(amount_kobo, bool) or amount_kobo <= 0:
+        raise PermanentDeliveryError("invalid_member_payment_payload")
+    amount = f"₦{amount_kobo // 100:,}.{amount_kobo % 100:02d}"
+    if kind == MEMBER_PAYMENT_HELD:
+        return (
+            f"We received your payment of {amount}. It is being reviewed by your "
+            "cooperative. You do not need to pay again."
+        )
+    purpose = payload.get("purpose")
+    if kind != MEMBER_PAYMENT_CONFIRMED or not isinstance(purpose, str) or not purpose:
+        raise PermanentDeliveryError("invalid_member_payment_payload")
+    return (
+        f"Your payment of {amount} for {purpose.replace('_', ' ')} has been confirmed and credited."
+    )
+
+
 def _masked_recipient_fields(channel: str, recipient: str | None) -> dict[str, str]:
     if channel != "email" or recipient is None:
         return {}
@@ -448,9 +475,14 @@ async def process_next_notification(
             sender = senders.get("telegram")
             if sender is None:
                 raise PermanentDeliveryError("telegram_delivery_disabled")
-            if claim.kind == COLLECTION_PAY_DETAILS:
+            if claim.kind in MEMBER_TELEGRAM_KINDS:
                 recipient = await _member_telegram_destination(claim)
-                await sender.send(recipient, _collection_pay_details_message(payload))
+                message = (
+                    _collection_pay_details_message(payload)
+                    if claim.kind == COLLECTION_PAY_DETAILS
+                    else _member_payment_message(claim.kind, payload)
+                )
+                await sender.send(recipient, message)
             else:
                 recipient = await _telegram_destination(claim)
                 await sender.send(recipient, _telegram_message(claim, payload))
@@ -488,7 +520,7 @@ async def process_next_notification(
             **_masked_recipient_fields(claim.channel, recipient),
         )
     except TelegramRejected as exc:
-        if claim.kind == COLLECTION_PAY_DETAILS and claim.member_id is not None:
+        if claim.kind in MEMBER_TELEGRAM_KINDS and claim.member_id is not None:
             async with transaction(claim.cooperative_id) as session:
                 await session.execute(
                     text(
