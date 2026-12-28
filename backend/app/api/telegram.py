@@ -21,6 +21,22 @@ from app.domains.channels.telegram import decode_token_tenant, make_link_token, 
 
 router = APIRouter(tags=["telegram"])
 webhook_router = APIRouter(tags=["telegram-webhook"])
+
+
+def get_bot_collection_provider() -> Any:
+    """Collection provider for member-started bot payments, or None.
+
+    Lazy so /start linking keeps working when Paystack is not configured.
+    """
+    from app.api.payments import get_collection_provider
+    from app.domains.payments.collections import ProviderUnavailable
+
+    try:
+        return get_collection_provider()
+    except ProviderUnavailable:
+        return None
+
+
 _TOKEN_RE = re.compile(r"\A[A-Za-z0-9_-]{23,64}\Z")
 
 
