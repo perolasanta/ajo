@@ -99,16 +99,19 @@ SQL
 
 migrate_database() {
   local url=$1
-  PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$ALEMBIC" upgrade head
+  # alembic.ini lives in backend/ and its script_location is relative,
+  # so run from there (as the Makefile migrate target does), whatever
+  # directory the caller invoked this script from.
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$ALEMBIC" upgrade head)
 }
 
 seed_source() {
   local url=$1
-  PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
     create-cooperative --slug restore-drill --name 'Restore Drill' \
-    --admin-email admin@restore-drill.invalid >/dev/null
-  PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
-    seed-demo --slug restore-drill --yes-fake-data >/dev/null
+    --admin-email admin@restore-drill.invalid >/dev/null)
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+    seed-demo --slug restore-drill --yes-fake-data >/dev/null)
 }
 
 write_counts() {
@@ -137,8 +140,8 @@ verify_audit() {
   local cooperative_id
   cooperative_id="$(psql "$url" -X -At -v ON_ERROR_STOP=1 -c \
     "SELECT cooperative_id FROM tenant_directory WHERE slug='restore-drill';")"
-  PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
-    verify-audit --cooperative-id "$cooperative_id" >/dev/null
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+    verify-audit --cooperative-id "$cooperative_id" >/dev/null)
 }
 
 check_backup_owner_bypasses_rls() {
