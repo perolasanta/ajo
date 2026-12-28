@@ -19,6 +19,12 @@ PYTHON="${PYTHON:-$BACKEND/.venv/bin/python}"
 ALEMBIC="${ALEMBIC:-$BACKEND/.venv/bin/alembic}"
 PORT=""
 
+show_failure_log() {
+  # Surface the pydantic field name, which sits above the traceback tail.
+  grep -A 3 -i 'validation error' "$LOG_FILE" >&2 || true
+  tail -n 15 "$LOG_FILE" >&2
+}
+
 cleanup() {
   local rc=$?
   if [[ -n "$CONTAINER" ]]; then
@@ -29,7 +35,7 @@ cleanup() {
     printf '%s\n' 'PASS restore drill: all checks passed'
   else
     if [[ -f "$LOG_FILE" ]]; then
-      tail -n 15 "$LOG_FILE" >&2
+      show_failure_log
     fi
     printf '%s\n' 'FAIL restore drill: one or more checks failed' >&2
   fi
@@ -44,7 +50,7 @@ step() {
     printf 'PASS %s\n' "$label"
   else
     printf 'FAIL %s\n' "$label" >&2
-    tail -n 15 "$LOG_FILE" >&2
+    show_failure_log
     return 1
   fi
 }
@@ -107,10 +113,13 @@ migrate_database() {
 
 seed_source() {
   local url=$1
-  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+  # app.cli loads Settings, whose only required field is app_env; dotenv is
+  # disabled, so pass the throwaway drill value explicitly (as CI does).
+  # The CLI engine reads DATABASE_URL, so give it the same owner URL.
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 APP_ENV=development DATABASE_URL="$url" DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
     create-cooperative --slug restore-drill --name 'Restore Drill' \
     --admin-email admin@restore-drill.invalid >/dev/null)
-  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 APP_ENV=development DATABASE_URL="$url" DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
     seed-demo --slug restore-drill --yes-fake-data >/dev/null)
 }
 
@@ -140,7 +149,7 @@ verify_audit() {
   local cooperative_id
   cooperative_id="$(psql "$url" -X -At -v ON_ERROR_STOP=1 -c \
     "SELECT cooperative_id FROM tenant_directory WHERE slug='restore-drill';")"
-  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 APP_ENV=development DATABASE_URL="$url" DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
     verify-audit --cooperative-id "$cooperative_id" >/dev/null)
 }
 
@@ -214,7 +223,7 @@ step 'validate restored database and grants' env \
   DATABASE_URL_DIRECT="$RESTORE_OWNER_URL" \
   DATABASE_URL_SCHEDULER="$RESTORE_SCHEDULER_URL" \
   NEON_VALIDATE_REFERENCE_URL="$REFERENCE_URL" \
-  PYTHON_DOTENV_DISABLED=1 "$PYTHON" "$ROOT/backend/scripts/neon_validate.py" \
+  PYTHON_DOTENV_DISABLED=1 APP_ENV=development "$PYTHON" "$ROOT/backend/scripts/neon_validate.py" \
   --confirm-disposable-branch restore-drill --phase after-restore
 step 'record restored table row counts' write_counts "$RESTORE_OWNER_URL" "$TMP_DIR/restored.counts"
 step 'compare source and restored row counts' cmp "$TMP_DIR/source.counts" "$TMP_DIR/restored.counts"
