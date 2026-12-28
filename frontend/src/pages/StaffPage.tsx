@@ -358,11 +358,6 @@ export default function StaffPage() {
                       <td className="px-4 py-3 whitespace-nowrap">
                         {formatDate(person.created_at)}
                         <StaffResetPassword person={person} currentUserId={session.data.user_id} />
-                  <StaffDeactivate
-                    person={person}
-                    currentUserId={session.data.user_id}
-                    onChanged={() => void staff.refetch()}
-                  />
                         <StaffDeactivate
                           person={person}
                           currentUserId={session.data.user_id}
@@ -392,6 +387,11 @@ export default function StaffPage() {
                     <span>{formatDate(person.created_at)}</span>
                   </div>
                   <StaffResetPassword person={person} currentUserId={session.data.user_id} />
+                  <StaffDeactivate
+                    person={person}
+                    currentUserId={session.data.user_id}
+                    onChanged={() => void staff.refetch()}
+                  />
                 </article>
               ))}
             </div>

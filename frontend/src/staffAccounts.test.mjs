@@ -70,7 +70,9 @@ await esbuild.build({
   ],
   logLevel: "error",
 });
-const { renderAdd, renderReset, renderForced, renderDeactivate, renderStaffPage } = require(outfile);
+const { renderAdd, renderReset, renderForced, renderDeactivate, renderStaffPage } = require(
+  outfile,
+);
 
 const officer = {
   user_id: "u1",
