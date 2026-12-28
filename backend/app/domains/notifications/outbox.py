@@ -151,24 +151,38 @@ async def enqueue_notification(
 
 
 COLLECTION_PAY_DETAILS = "collection_pay_details"
-_COLLECTION_PAY_DETAILS_NAMESPACE = uuid.UUID("6ba7b811-9dad-11d1-80b4-00c04fd430c8")
+MEMBER_PAYMENT_CONFIRMED = "member_payment_confirmed"
+MEMBER_PAYMENT_REJECTED = "member_payment_rejected"
+MEMBER_PAYMENT_HELD = "member_payment_held"
+# Member-facing kinds are deliberately not staff ACTION_SPECS kinds: their
+# rows carry member_id with no recipient_user_id and no entity_id, so the
+# notifications CHECK (which lists only staff action kinds) passes, and
+# they never appear in staff badges or needs-my-action lists.
+MEMBER_TELEGRAM_KINDS = frozenset(
+    {
+        COLLECTION_PAY_DETAILS,
+        MEMBER_PAYMENT_CONFIRMED,
+        MEMBER_PAYMENT_REJECTED,
+        MEMBER_PAYMENT_HELD,
+    }
+)
+_MEMBER_TELEGRAM_NAMESPACE = uuid.UUID("6ba7b811-9dad-11d1-80b4-00c04fd430c8")
 
 
-async def enqueue_collection_pay_details(
+async def _enqueue_member_telegram(
     session: AsyncSession,
     *,
     cooperative_id: uuid.UUID,
     member_id: uuid.UUID,
-    request_id: uuid.UUID,
+    kind: str,
+    idempotency_name: str,
     payload: dict[str, Any],
 ) -> bool:
-    """Queue pay details to the member's linked Telegram chat, once.
+    """Queue one member Telegram message, once, if the member is linked.
 
-    Member-facing kind (not a staff ACTION_SPECS kind): the row carries
-    member_id with no recipient_user_id, so staff alerts never contain
-    these details. The notification id is derived from the collection
-    request id, so a duplicate creation attempt cannot queue a second
-    message. Returns False when the member has no linked chat.
+    The notification id is derived from ``idempotency_name``, so a
+    duplicate attempt cannot queue a second message. Returns False when
+    the member has no linked chat.
     """
     linked = await session.scalar(
         text("SELECT 1 FROM member_telegram_links WHERE cooperative_id=:cid AND member_id=:member"),
@@ -184,14 +198,77 @@ async def enqueue_collection_pay_details(
               ON CONFLICT (id) DO NOTHING"""
         ),
         {
-            "id": uuid.uuid5(_COLLECTION_PAY_DETAILS_NAMESPACE, str(request_id)),
+            "id": uuid.uuid5(_MEMBER_TELEGRAM_NAMESPACE, idempotency_name),
             "cid": cooperative_id,
             "member": member_id,
-            "kind": COLLECTION_PAY_DETAILS,
+            "kind": kind,
             "payload": encrypt_payload(payload),
         },
     )
     return True
+
+
+async def enqueue_collection_pay_details(
+    session: AsyncSession,
+    *,
+    cooperative_id: uuid.UUID,
+    member_id: uuid.UUID,
+    request_id: uuid.UUID,
+    payload: dict[str, Any],
+) -> bool:
+    """Queue pay details to the member's linked Telegram chat, once."""
+    return await _enqueue_member_telegram(
+        session,
+        cooperative_id=cooperative_id,
+        member_id=member_id,
+        kind=COLLECTION_PAY_DETAILS,
+        idempotency_name=str(request_id),
+        payload=payload,
+    )
+
+
+async def enqueue_member_payment_outcome(
+    session: AsyncSession,
+    *,
+    cooperative_id: uuid.UUID,
+    member_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    outcome: str,
+    amount_kobo: int | None = None,
+    purpose: str | None = None,
+) -> bool:
+    """Queue what happened to the member's payment, once per outcome.
+
+    Payloads carry only what the member text needs: confirmed carries the
+    amount and purpose, held carries the received amount only (never the
+    expected amount or mismatch reason), and rejected carries neither a
+    reason nor staff names. Returns False when the member has no linked
+    chat; the caller's decision still succeeds.
+    """
+    kinds = {
+        "confirmed": MEMBER_PAYMENT_CONFIRMED,
+        "rejected": MEMBER_PAYMENT_REJECTED,
+        "held": MEMBER_PAYMENT_HELD,
+    }
+    if outcome not in kinds:
+        raise ValueError("Member payment outcome is invalid")
+    payload: dict[str, Any] = {"payment_id": str(payment_id), "outcome": outcome}
+    if outcome in {"confirmed", "held"}:
+        if amount_kobo is None or amount_kobo <= 0:
+            raise ValueError("Member payment amount is invalid")
+        payload["amount_kobo"] = amount_kobo
+    if outcome == "confirmed":
+        if not purpose:
+            raise ValueError("Member payment purpose is invalid")
+        payload["purpose"] = purpose
+    return await _enqueue_member_telegram(
+        session,
+        cooperative_id=cooperative_id,
+        member_id=member_id,
+        kind=kinds[outcome],
+        idempotency_name=f"member-payment:{payment_id}:{outcome}",
+        payload=payload,
+    )
 
 
 async def get_eligible_action_recipients(

@@ -778,3 +778,265 @@ async def test_mismatch_webhook_detail_shows_flags_and_reason(db, api, test_data
     assert detail["can_reject"] is True
     assert detail["mismatch_reason"]
     assert "450000" in detail["mismatch_reason"]
+
+
+# --- Unit 3f: tell the member what happened to their payment ---
+
+
+def _member_rows(rows, kind):
+    return [row for row in rows if row["kind"] == kind]
+
+
+async def _deliver_telegram(db, cooperative_id, sender):
+    from app.core.config import Settings
+    from app.worker.outbox import process_next_notification
+
+    runtime = get_settings()
+    worker_settings = Settings(
+        app_env=runtime.app_env,
+        secret_key=runtime.secret_key,
+        encryption_key=runtime.encryption_key,
+        public_base_url="https://ajo.example.test",
+        telegram_enabled=True,
+    )
+    for _ in range(30):
+        if not await process_next_notification(
+            cooperative_id, {"telegram": sender}, worker_settings
+        ):
+            break
+    return sender.sent
+
+
+async def test_confirm_queues_one_member_message_only(db, api, test_database) -> None:
+    from app.domains.notifications.outbox import decrypt_payload
+
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    code = "ACCT_3f_confirm"
+    await _set_subaccount(client, selected, cooperative_id, users, code=code)
+    chat_id = f"chat-3f-confirm-{cooperative_id.hex}"
+    await _link_member_telegram(db, cooperative_id, member_id, chat_id)
+    created = await _create(client, selected, cooperative_id, users, member_id)
+    assert created.status_code == 200, created.text
+    response = await _post_webhook(_webhook_body(created.json()["reference"], 500_000, code=code))
+    assert response.status_code == 200, response.text
+    await db.execute("SELECT set_config('app.cooperative_id', $1, false)", str(cooperative_id))
+    payment_id = await db.fetchval(
+        "SELECT id FROM payments WHERE cooperative_id=$1", cooperative_id
+    )
+    assert payment_id is not None
+
+    confirmed = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "3f-confirm"
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    # Replay with the same key, then a fresh key: neither queues a duplicate.
+    replay = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "3f-confirm"
+    )
+    assert replay.status_code == 200, replay.text
+    again = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "3f-confirm-2"
+    )
+    assert again.status_code == 409, again.text
+
+    rows = await _notifications(db, cooperative_id)
+    member_rows = _member_rows(rows, "member_payment_confirmed")
+    assert len(member_rows) == 1
+    assert member_rows[0]["member_id"] == member_id
+    assert member_rows[0]["recipient_user_id"] is None
+    assert member_rows[0]["channel"] == "telegram"
+    payload = decrypt_payload(member_rows[0]["payload_encrypted"])
+    assert payload["amount_kobo"] == 500_000
+    assert payload["purpose"] == "savings"
+    # Staff alerts unchanged and carry no amount or purpose.
+    staff_rows = [row for row in rows if row["recipient_user_id"] is not None]
+    assert {row["recipient_user_id"] for row in staff_rows} == {users["treasurer"]}
+    for row in staff_rows:
+        staff_payload = json.dumps(decrypt_payload(row["payload_encrypted"]))
+        assert "500000" not in staff_payload
+        assert "5,000" not in staff_payload
+        assert "savings" not in staff_payload
+
+    sender = FakeTelegramSender()
+    sent = await _deliver_telegram(db, cooperative_id, sender)
+    member_messages = [message for chat, message in sent if chat == chat_id]
+    assert (
+        "Your payment of ₦5,000.00 for savings has been confirmed and credited." in member_messages
+    )
+    # No member text went to any other chat.
+    for chat, message in sent:
+        if chat != chat_id:
+            assert "confirmed and credited" not in message
+
+
+async def test_reject_queues_one_member_message_without_reason(db, api, test_database) -> None:
+    from app.domains.notifications.outbox import decrypt_payload
+
+    client, selected = api
+    cooperative_id, users, member_id, payment_id = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_3f_reject"
+    )
+    chat_id = f"chat-3f-reject-{cooperative_id.hex}"
+    await _link_member_telegram(db, cooperative_id, member_id, chat_id)
+
+    selected["current"] = _session(cooperative_id, users["treasurer"], "treasurer")
+    rejected = await client.post(
+        f"/api/v1/payments/{payment_id}/reject",
+        json={"reason": "Internal note the member must not see"},
+        headers={"Idempotency-Key": "3f-reject"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    replay = await client.post(
+        f"/api/v1/payments/{payment_id}/reject",
+        json={"reason": "Internal note the member must not see"},
+        headers={"Idempotency-Key": "3f-reject"},
+    )
+    assert replay.status_code == 200, replay.text
+    assert await _count(db, cooperative_id, "journal_entries") == 0
+
+    rows = await _notifications(db, cooperative_id)
+    member_rows = _member_rows(rows, "member_payment_rejected")
+    assert len(member_rows) == 1
+    assert member_rows[0]["member_id"] == member_id
+    assert member_rows[0]["recipient_user_id"] is None
+    payload = decrypt_payload(member_rows[0]["payload_encrypted"])
+    assert "Internal note" not in json.dumps(payload)
+    assert "amount_kobo" not in payload
+    assert "purpose" not in payload
+
+    sender = FakeTelegramSender()
+    sent = await _deliver_telegram(db, cooperative_id, sender)
+    member_messages = [message for chat, message in sent if chat == chat_id]
+    assert member_messages == [
+        "Your payment was not accepted. Please contact your cooperative officer."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("amount", "code", "shown"),
+    [
+        (450_000, "ACCT_3f_held_under", "₦4,500.00"),
+        (550_000, "ACCT_3f_held_over", "₦5,500.00"),
+    ],
+)
+async def test_mismatch_webhook_queues_one_held_message(
+    db, api, test_database, amount, code, shown
+) -> None:
+    from app.domains.notifications.outbox import decrypt_payload
+
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    await _set_subaccount(client, selected, cooperative_id, users, code=code)
+    chat_id = f"chat-3f-held-{cooperative_id.hex}"
+    await _link_member_telegram(db, cooperative_id, member_id, chat_id)
+    created = await _create(client, selected, cooperative_id, users, member_id)
+    assert created.status_code == 200, created.text
+    body = _webhook_body(created.json()["reference"], amount, code=code)
+    response = await _post_webhook(body)
+    assert response.status_code == 200, response.text
+    # Webhook replay queues no duplicate and creates no second payment.
+    replay = await _post_webhook(body)
+    assert replay.status_code == 200, replay.text
+    assert await _count(db, cooperative_id, "payments") == 1
+
+    rows = await _notifications(db, cooperative_id)
+    member_rows = _member_rows(rows, "member_payment_held")
+    assert len(member_rows) == 1
+    assert member_rows[0]["member_id"] == member_id
+    assert member_rows[0]["recipient_user_id"] is None
+    payload = decrypt_payload(member_rows[0]["payload_encrypted"])
+    assert payload["amount_kobo"] == amount
+    assert "expected" not in json.dumps(payload)
+    assert "mismatch" not in json.dumps(payload)
+    assert "500000" not in json.dumps(payload)
+
+    sender = FakeTelegramSender()
+    sent = await _deliver_telegram(db, cooperative_id, sender)
+    held = [message for chat, message in sent if chat == chat_id and "being reviewed" in message]
+    assert held == [
+        f"We received your payment of {shown}. It is being reviewed by your "
+        "cooperative. You do not need to pay again."
+    ]
+    assert "5,000" not in held[0]
+
+
+async def test_no_linked_chat_queues_nothing_and_decision_succeeds(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, _member_id, payment_id = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_3f_nochat"
+    )
+    confirmed = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "3f-nochat"
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    rows = await _notifications(db, cooperative_id)
+    assert not [row for row in rows if row["kind"].startswith("member_payment_")]
+
+    # A held (mismatch) payment with no linked chat also queues nothing.
+    coop_b, users_b, member_b = await _seed(db, test_database)
+    await _set_subaccount(client, selected, coop_b, users_b, code="ACCT_3f_nochat_held")
+    created_b = await _create(client, selected, coop_b, users_b, member_b)
+    assert created_b.status_code == 200, created_b.text
+    response = await _post_webhook(
+        _webhook_body(created_b.json()["reference"], 450_000, code="ACCT_3f_nochat_held")
+    )
+    assert response.status_code == 200, response.text
+    rows_b = await _notifications(db, coop_b)
+    assert not [row for row in rows_b if row["kind"].startswith("member_payment_")]
+
+
+async def test_member_feedback_is_cooperative_isolated(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, member_id, payment_id = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_3f_iso_a"
+    )
+    await _link_member_telegram(
+        db, cooperative_id, member_id, f"chat-3f-iso-a-{cooperative_id.hex}"
+    )
+    coop_b, users_b, member_b, _payment_b = await _paid_payment(
+        client, selected, db, test_database, code="ACCT_3f_iso_b"
+    )
+    await _link_member_telegram(db, coop_b, member_b, f"chat-3f-iso-b-{coop_b.hex}")
+
+    confirmed = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", payment_id, "3f-iso"
+    )
+    assert confirmed.status_code == 200, confirmed.text
+
+    rows_a = await _notifications(db, cooperative_id)
+    assert len(_member_rows(rows_a, "member_payment_confirmed")) == 1
+    rows_b = await _notifications(db, coop_b)
+    assert not [row for row in rows_b if row["kind"].startswith("member_payment_")]
+    # Staff alerts in B are unchanged: treasurer alerted, creator excluded.
+    assert {
+        row["recipient_user_id"] for row in rows_b if row["kind"] == "payment_confirmation"
+    } == {users_b["treasurer"]}
+
+
+async def test_manual_payment_decision_queues_no_member_message(db, api, test_database) -> None:
+    client, selected = api
+    cooperative_id, users, member_id = await _seed(db, test_database)
+    await _link_member_telegram(
+        db, cooperative_id, member_id, f"chat-3f-manual-{cooperative_id.hex}"
+    )
+    selected["current"] = _session(cooperative_id, users["officer"], "officer")
+    recorded = await client.post(
+        "/api/v1/payments",
+        json={
+            "member_id": str(member_id),
+            "channel": "bank_transfer",
+            "purpose": "savings",
+            "amount_kobo": 100_000,
+            "provider_reference": f"MANUAL-3F-{cooperative_id.hex}",
+            "received_on": "2026-12-28",
+        },
+        headers={"Idempotency-Key": "manual-3f"},
+    )
+    assert recorded.status_code == 200, recorded.text
+    confirmed = await _confirm(
+        client, selected, cooperative_id, users, "treasurer", recorded.json()["id"], "3f-manual"
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    rows = await _notifications(db, cooperative_id)
+    assert not [row for row in rows if row["kind"].startswith("member_payment_")]

@@ -359,6 +359,23 @@ does not reload `.env`).
 4. Send `/pay` from an unlinked chat: expect only the ask-your-officer
    linking reply and no new collection request.
 
+## 7.1b Member payment feedback smoke test (TEST keys only)
+
+1. With a linked demo member, pay a collection request exactly (step 7.1
+   or `/pay`), then confirm it as a different officer/treasurer. Expect
+   one Telegram message to the member: "Your payment of ₦X for savings
+   has been confirmed and credited." Staff chats get no such message.
+2. Repeat and reject instead, with any internal reason. Expect one
+   message: "Your payment was not accepted. Please contact your
+   cooperative officer." The internal reason must not appear.
+3. Pay a request with a wrong amount (under or over). Expect one
+   message naming only the received amount: "We received your payment
+   of ₦X. It is being reviewed by your cooperative. You do not need to
+   pay again." The expected amount must not appear, and the payment
+   stays pending with its mismatch reason visible to staff.
+4. Unlink the member and confirm another payment: the decision still
+   succeeds and no member message is queued.
+
 ## 7.2 Staff accounts smoke test
 
 1. Log in as an admin and open **Staff**. Under **Add staff**, enter a full

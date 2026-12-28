@@ -97,6 +97,20 @@ details directly and no outbox pay-details message is queued. Unlinked
 chats and members without an email on file are refused before any provider
 call; provider errors show a short safe message.
 
+Implemented: unit 3f (tell the member what happened) is done — a linked
+member gets one Telegram message per outcome, queued in the same
+transaction as the decision and never to staff chats: confirmed (amount
+and purpose, credited), rejected (no reason, no staff names), or held
+for review when the webhook amount mismatches (received amount only,
+never the expected amount or mismatch reason; do not pay again). The
+kinds `member_payment_confirmed`, `member_payment_rejected` and
+`member_payment_held` follow the unit 3d member-kind pattern (not staff
+`ACTION_SPECS` kinds, no recipient user, so no CHECK, summary, frontend
+type or migration change and no staff badge). Idempotency is payment id
+plus outcome, so replays queue no duplicate; no linked chat queues
+nothing and the decision still succeeds; non-Paystack channels are
+unchanged.
+
 Status: design only, for owner/EXCO approval. Grounded in the current code:
 `backend/app/domains/payments/{providers,service,cash_rules}.py`,
 `backend/app/api/payments.py`, `backend/app/domains/ledger/chart.py`,
