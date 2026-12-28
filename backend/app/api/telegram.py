@@ -18,9 +18,26 @@ from app.core.errors import Conflict, Forbidden, NotFound
 from app.domains.audit.service import append_audit
 from app.domains.auth.service import CurrentSession
 from app.domains.channels.telegram import decode_token_tenant, make_link_token, token_hash
+from app.domains.payments.member_bot import handle_member_message
 
 router = APIRouter(tags=["telegram"])
 webhook_router = APIRouter(tags=["telegram-webhook"])
+
+
+def get_bot_collection_provider() -> Any:
+    """Collection provider for member-started bot payments, or None.
+
+    Lazy so /start linking keeps working when Paystack is not configured.
+    """
+    from app.api.payments import get_collection_provider
+    from app.domains.payments.collections import ProviderUnavailable
+
+    try:
+        return get_collection_provider()
+    except ProviderUnavailable:
+        return None
+
+
 _TOKEN_RE = re.compile(r"\A[A-Za-z0-9_-]{23,64}\Z")
 
 
@@ -232,7 +249,10 @@ async def unlink_member_telegram(
 
 
 @webhook_router.post("/webhooks/telegram")
-async def telegram_webhook(request: Request) -> JSONResponse:
+async def telegram_webhook(
+    request: Request,
+    provider: Annotated[Any, Depends(get_bot_collection_provider)],
+) -> JSONResponse:
     settings = get_settings()
     if not settings.telegram_enabled:
         return JSONResponse({"ok": True})
@@ -253,6 +273,17 @@ async def telegram_webhook(request: Request) -> JSONResponse:
         ):
             return JSONResponse({"ok": True})
         pieces = text_value.split()
+        if not pieces or pieces[0].lower().split("@")[0] != "/start":
+            update_id = update.get("update_id")
+            reply = await handle_member_message(
+                chat_id=str(chat_id),
+                text_value=text_value,
+                update_id=update_id if isinstance(update_id, int) else None,
+                provider=provider,
+            )
+            if reply is not None:
+                await _reply(settings.telegram_bot_token, chat_id, reply)
+            return JSONResponse({"ok": True})
         token = pieces[1] if len(pieces) == 2 and pieces[0] == "/start" else ""
         cooperative_id = decode_token_tenant(token) if _TOKEN_RE.fullmatch(token) else None
         linked = False

@@ -344,6 +344,21 @@ does not reload `.env`).
    confirms through the normal confirm path.
 
 
+## 7.1a Member /pay bot smoke test (TEST keys only)
+
+1. Link a demo member's Telegram from the member detail page (Channels tab)
+   and make sure the member has an email address on file.
+2. From that chat send `/pay`, reply `1` (Savings), reply `1000`, then
+   reply `yes`. Expect one reply with bank, account number, account name,
+   ₦1,000.00, an expiry, and the line that payment is credited after an
+   officer or treasurer confirms it.
+3. In the portal, expect the collection request open with creator
+   "Unknown user"; pay it with the Paystack test tools and expect the
+   pending payment actionable for every officer and treasurer (nobody
+   excluded), with no ledger entry until one of them confirms.
+4. Send `/pay` from an unlinked chat: expect only the ask-your-officer
+   linking reply and no new collection request.
+
 ## 7.2 Staff accounts smoke test
 
 1. Log in as an admin and open **Staff**. Under **Add staff**, enter a full
