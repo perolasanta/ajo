@@ -9,6 +9,9 @@ PG_PASSWORD="$(openssl rand -hex 24)"
 APP_PASSWORD="$(openssl rand -hex 24)"
 READONLY_PASSWORD="$(openssl rand -hex 24)"
 SCHEDULER_PASSWORD="$(openssl rand -hex 24)"
+# Throwaway Fernet key (32 url-safe base64 bytes) for MFA/outbox encryption in
+# the seed step; generated per run, never a real secret, never printed.
+ENCRYPTION_KEY="$(openssl rand -base64 32 | tr '+/' '-_')"
 TMP_DIR="$(mktemp -d)"
 LOG_FILE="$TMP_DIR/commands.log"
 DUMP_FILE="$TMP_DIR/source.dump"
@@ -20,8 +23,9 @@ ALEMBIC="${ALEMBIC:-$BACKEND/.venv/bin/alembic}"
 PORT=""
 
 show_failure_log() {
-  # Surface the pydantic field name, which sits above the traceback tail.
-  grep -A 3 -i 'validation error' "$LOG_FILE" >&2 || true
+  # Surface the line naming the cause (missing variable, validation field),
+  # which can sit above the traceback tail.
+  grep -i -C 3 -E 'required|error|validation' "$LOG_FILE" 2>/dev/null | tail -n 60 >&2 || true
   tail -n 15 "$LOG_FILE" >&2
 }
 
@@ -116,10 +120,15 @@ seed_source() {
   # app.cli loads Settings, whose only required field is app_env; dotenv is
   # disabled, so pass the throwaway drill value explicitly (as CI does).
   # The CLI engine reads DATABASE_URL, so give it the same owner URL.
-  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 APP_ENV=development DATABASE_URL="$url" DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+  # Seeding encrypts MFA secrets and notification payloads, which require
+  # ENCRYPTION_KEY (a valid Fernet key); pass the per-run throwaway above.
+  # Audited: no other seed-path variable is required without a default
+  # (SECRET_KEY defaults and is only rejected in production; channels and
+  # Paystack stay disabled/unused in the seed).
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 APP_ENV=development DATABASE_URL="$url" DATABASE_URL_DIRECT="$url" ENCRYPTION_KEY="$ENCRYPTION_KEY" "$PYTHON" -m app.cli \
     create-cooperative --slug restore-drill --name 'Restore Drill' \
     --admin-email admin@restore-drill.invalid >/dev/null)
-  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 APP_ENV=development DATABASE_URL="$url" DATABASE_URL_DIRECT="$url" "$PYTHON" -m app.cli \
+  (cd "$BACKEND" && PYTHON_DOTENV_DISABLED=1 APP_ENV=development DATABASE_URL="$url" DATABASE_URL_DIRECT="$url" ENCRYPTION_KEY="$ENCRYPTION_KEY" "$PYTHON" -m app.cli \
     seed-demo --slug restore-drill --yes-fake-data >/dev/null)
 }
 
